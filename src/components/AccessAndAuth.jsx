@@ -217,7 +217,9 @@ const AuthModal = ({ onClose, onStudentSuccess, onCreateAccount, onMentor, onPar
       try { window.sessionStorage.setItem("cognibridge_oauth_role", tab); } catch { /* storage unavailable */ }
       supabase.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: window.location.origin },
+        // The trailing slash matters: a project's "https://host/**" redirect entry doesn't match
+        // a bare origin, so Supabase would fall back to the project's own site URL instead.
+        options: { redirectTo: `${window.location.origin}/` },
       }).then(({ error: authError }) => {
         if (authError) setError("googleIdentityError");
       });
