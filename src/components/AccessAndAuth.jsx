@@ -212,7 +212,9 @@ const AuthModal = ({ onClose, onStudentSuccess, onCreateAccount, onMentor, onPar
   const googleSignIn = () => {
     if (supabaseConfigured) {
       // Google sign-in leaves the page; App.jsx reads this on return to enforce the chosen role.
-      try { window.localStorage.setItem("cognibridge_oauth_role", tab); } catch { /* storage unavailable */ }
+      // sessionStorage keeps it in this tab, like the session itself, so an abandoned attempt
+      // can't make another tab's sign-in look like the wrong role.
+      try { window.sessionStorage.setItem("cognibridge_oauth_role", tab); } catch { /* storage unavailable */ }
       supabase.auth.signInWithOAuth({
         provider: "google",
         options: { redirectTo: window.location.origin },

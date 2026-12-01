@@ -36,6 +36,14 @@ import { loadStudentCheckins } from "./studentSensory";
 import { addLocalScreenTime, localDateKey, recordScreenTime } from "./screenTime";
 import { BreakLockScreen, useBreakTimer } from "./components/student/BreakLockScreen";
 
+// Supabase clears the sign-in details out of the URL once it has read them, so a failed Google
+// return (a redirect_to the project doesn't allow, a cancelled consent screen) is read first.
+const googleReturnError = (() => {
+  if (typeof window === "undefined") return "";
+  const params = new URLSearchParams(`${window.location.search.replace(/^\?/, "")}&${window.location.hash.replace(/^#/, "")}`);
+  return params.get("error_description") || params.get("error") || "";
+})();
+
 const readPreferredSubjects = (email) => {
   if (!email) return [];
   try {
@@ -425,7 +433,7 @@ const App = () => {
     const user = authSession.user;
     let oauthRole = null;
     try {
-      oauthRole = window.localStorage.getItem("cognibridge_oauth_role");
+      oauthRole = window.sessionStorage.getItem("cognibridge_oauth_role");
     } catch { /* storage unavailable */ }
     const loadProfile = () => supabase.from("profiles")
       .select("id, display_name, role, preferred_subjects")
@@ -444,7 +452,7 @@ const App = () => {
       .then(({ data: profile, error }) => {
         if (!isCurrent) return;
         // Cleared only once a run has handled it, so a re-run of this effect still enforces it.
-        try { window.localStorage.removeItem("cognibridge_oauth_role"); } catch { /* storage unavailable */ }
+        try { window.sessionStorage.removeItem("cognibridge_oauth_role"); } catch { /* storage unavailable */ }
         if (error || !profile) {
           supabase.auth.signOut();
           return;
@@ -688,6 +696,17 @@ const App = () => {
     window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(""), 2800);
   };
+  // A Google sign-in that comes back without a session says so, instead of looking like nothing happened.
+  useEffect(() => {
+    if (!googleReturnError) return;
+    console.error(`Google sign-in returned: ${googleReturnError}`);
+    notify(t("googleReturnError"));
+    const kept = new URLSearchParams(window.location.search);
+    ["error", "error_code", "error_description"].forEach((name) => kept.delete(name));
+    const query = kept.toString();
+    window.history.replaceState({}, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+  }, []);
+
   // Every 30 minutes on the site a signed-in student gets a notification and a 5-minute screen break.
   const breakLockUntil = useBreakTimer({
     studentKey: supabaseConfigured ? authUserId : studentEmail,
