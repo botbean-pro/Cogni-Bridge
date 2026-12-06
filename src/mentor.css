@@ -410,3 +410,57 @@
 .hw-findings-clear { color:var(--teal-dark); font-weight:700; }
 .hw-findings.is-compact { max-width:340px; font-size:calc(13px * var(--text-scale, 1)); }
 .hw-findings.is-compact .hw-findings-screen { padding:6px 8px; font-weight:600; }
+
+/* Certificates and rewards, under the mentor leaderboard. */
+.mentor-rewards { margin-top:26px; padding-top:22px; border-top:2px solid var(--card-bd); }
+.mentor-rewards-head h2 { display:flex; align-items:center; gap:9px; margin:0; font-size:calc(19px * var(--text-scale,1)); }
+.mentor-rewards-head > p { margin:6px 0 0; color:var(--muted); }
+.mentor-rewards-balance { display:flex; align-items:baseline; gap:10px; margin:12px 0 0; }
+.mentor-rewards-balance strong { font-size:calc(22px * var(--text-scale,1)); color:var(--teal); }
+.mentor-rewards-balance span { color:var(--muted); font-size:calc(13px * var(--text-scale,1)); }
+.mentor-rewards-notice { margin:12px 0 0; padding:10px 13px; border:1px solid var(--line); border-radius:var(--r-s); background:var(--surface-2); }
+.mentor-rewards-foot { margin:12px 0 0; color:var(--muted); font-size:calc(13px * var(--text-scale,1)); }
+.mentor-rewards-grid { display:grid; gap:14px; margin:16px 0 0; padding:0; list-style:none; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); }
+.mentor-reward-card { display:flex; flex-direction:column; gap:6px; padding:16px; border:2px solid var(--card-bd); border-radius:var(--r-m); background:var(--surface); }
+.mentor-reward-card.is-claimed { background:var(--surface-2); }
+.mentor-reward-icon { display:grid; width:38px; height:38px; place-items:center; border:2px solid var(--edge); border-radius:var(--r-s); background:var(--mint); color:#172629; }
+.mentor-reward-card strong { font-size:calc(15px * var(--text-scale,1)); }
+.mentor-reward-card small { color:var(--muted); line-height:1.45; }
+.mentor-reward-cost { margin-top:4px; color:var(--teal); font-size:calc(13px * var(--text-scale,1)); font-weight:700; }
+.mentor-reward-actions { display:flex; align-items:center; gap:9px; margin-top:auto; padding-top:12px; }
+.mentor-reward-actions button { padding:8px 14px; border:2px solid var(--edge); border-radius:var(--r-btn); background:var(--surface); color:var(--text); font:inherit; font-weight:700; cursor:pointer; }
+.mentor-reward-actions button.mentor-reward-redeem { background:var(--primary); color:#172629; }
+.mentor-reward-actions button:disabled { opacity:.55; cursor:not-allowed; }
+.mentor-reward-claimed { color:var(--muted); font-size:calc(13px * var(--text-scale,1)); font-weight:700; }
+
+.mentor-cert-preview { position:fixed; z-index:120; inset:0; display:grid; place-items:center; padding:20px; background:rgba(12,24,26,.55); overflow:auto; }
+.mentor-cert-sheet { position:relative; width:min(560px,100%); padding:34px 30px; border:3px double var(--edge); border-radius:var(--r-m); background:var(--surface); text-align:center; }
+.mentor-cert-close { position:absolute; top:12px; right:12px; display:grid; width:34px; height:34px; place-items:center; border:2px solid var(--edge); border-radius:50%; background:var(--surface); color:var(--text); cursor:pointer; }
+.mentor-cert-eyebrow { margin:0; color:var(--teal); font-weight:800; letter-spacing:.14em; text-transform:uppercase; font-size:calc(12px * var(--text-scale,1)); }
+.mentor-cert-sheet h3 { margin:10px 0 0; font-size:calc(24px * var(--text-scale,1)); }
+.mentor-cert-awarded { margin:18px 0 0; color:var(--muted); font-size:calc(13px * var(--text-scale,1)); }
+.mentor-cert-name { margin:4px 0 0; font-family:var(--font-display); font-size:calc(26px * var(--text-scale,1)); font-weight:800; }
+.mentor-cert-body { margin:16px auto 0; max-width:38ch; color:var(--text); line-height:1.5; }
+.mentor-cert-meta { margin:18px 0 0; color:var(--muted); font-size:calc(13px * var(--text-scale,1)); }
+.mentor-cert-note { margin:20px 0 0; padding-top:14px; border-top:1px solid var(--line); color:var(--muted); font-size:calc(12px * var(--text-scale,1)); }
+.mentor-leaderboard-sample { margin-left:7px; padding:2px 7px; border:1px solid var(--line); border-radius:999px; color:var(--muted); font-size:calc(11px * var(--text-scale,1)); font-weight:700; text-transform:lowercase; }
+
+/* AI ideas under a shared check-in. */
+.mentor-sensory-ideas { margin-top:12px; padding-top:12px; border-top:1px solid var(--line); }
+.mentor-ideas-button { display:inline-flex; align-items:center; gap:8px; padding:8px 14px; border:2px solid var(--edge); border-radius:var(--r-btn); background:var(--surface); color:var(--text); font:inherit; font-weight:700; cursor:pointer; }
+.mentor-ideas-button:disabled { opacity:.6; cursor:progress; }
+.mentor-ideas-spin { animation:mentor-ideas-turn 1s linear infinite; }
+@keyframes mentor-ideas-turn { to { rotate:360deg; } }
+.mentor-ideas-list { margin:12px 0 0; padding-left:20px; display:grid; gap:7px; }
+.mentor-ideas-list li { line-height:1.5; }
+.mentor-ideas-note { margin:10px 0 0; color:var(--muted); font-size:calc(12px * var(--text-scale,1)); }
+.mentor-ideas-error { margin:10px 0 0; color:var(--warm); }
+
+/* Mentor standing: rank title, place on the board and the current leader. */
+.mentor-standing { display:grid; gap:12px; margin-top:20px; padding:16px 18px; border:2px solid var(--card-bd); border-radius:var(--r-m); background:var(--surface-2); }
+.mentor-standing-shout { display:flex; align-items:center; gap:9px; margin:0; font-weight:700; }
+.mentor-standing-me { display:grid; gap:5px; }
+.mentor-standing-me p { margin:0; }
+.mentor-standing-rank { justify-self:start; padding:5px 13px; border:2px solid var(--edge); border-radius:999px; background:var(--mint); color:#172629; font-size:calc(13px * var(--text-scale,1)); font-weight:800; }
+.mentor-standing-next { color:var(--muted); font-size:calc(13px * var(--text-scale,1)); }
+.mentor-leaderboard-rankname { margin-left:7px; color:var(--muted); font-size:calc(11px * var(--text-scale,1)); font-weight:700; }

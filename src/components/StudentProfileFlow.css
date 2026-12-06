@@ -43,6 +43,7 @@
 .current-handwriting-result { display: grid; justify-items: start; gap: 6px; margin: 0 0 22px; color: #607174; font-size: calc((13px) * var(--text-scale, 1)); }
 .current-handwriting-result strong { color: var(--teal-dark); font-size: calc((20px) * var(--text-scale, 1)); }
 .current-handwriting-result img { width: min(100%, 280px); max-height: 150px; margin-top: 5px; border: 1px solid #e2e8f0; border-radius: 10px; object-fit: contain; }
+.handwriting-recheck { max-width: 340px; color: var(--teal-dark); font-weight: 600; line-height: 1.45; }
 .profile-flow-back { position: fixed; z-index: 1; top: 22px; left: 22px; display: flex; align-items: center; gap: 8px; padding: 10px 13px; border-radius: 10px; background: #f1f6f6; color: #263638; font-weight: 700; }
 .profile-skip-button { justify-self: center; padding: 9px 14px; color: var(--teal-dark); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .handwriting-result { text-align: center; }
@@ -76,6 +77,7 @@
 .theme-dark .handwriting-upload small,.theme-dark .profile-locked-name span,.theme-dark .current-handwriting-result { color: var(--muted); }
 .theme-dark .profile-locked-name strong,.theme-dark .current-handwriting-result strong { color: var(--text); }
 .theme-dark .current-handwriting-result img,.theme-dark .handwriting-preview { border-color: var(--line); }
+.theme-dark .handwriting-recheck { color: #55d4c3; }
 .theme-dark .profile-flow-back { background: var(--surface-2); color: var(--text); }
 .theme-dark .handwriting-loading p,.theme-dark .handwriting-type { color: #55d4c3; }
 @keyframes handwritingSpin { to { transform: rotate(360deg); } }

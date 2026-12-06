@@ -69,3 +69,105 @@
 .theme-dark .mentor-parent-thread-messages > p.from-mentor {
   color: var(--text);
 }
+
+/* Contrast setting (Accessibility panel). It re-points the palette variables rather than
+   restyling components, so every portal follows it. "normal" sets no variables at all. */
+html[data-contrast="high"] .app {
+  --canvas:#ffffff; --cream:#ffffff; --surface:#ffffff; --surface-2:#f1f1f1; --sand:#ededed;
+  --text:#000000; --ink:#000000; --muted:#1b1b1b; --ink-soft:#1b1b1b;
+  --line:#000000; --card-bd:#000000; --edge:#000000;
+  --teal:#00514a; --teal-dark:#00514a; --teal-fill:#00514a; --teal-fill-hover:#003b36;
+  --primary:#00514a; --btn-bg:#00514a; --btn-fg:#ffffff; --on-teal:#ffffff;
+  --shadow:none; --depth-shadow:none; --depth-highlight:transparent;
+}
+html[data-contrast="high"] .app.theme-dark,
+html[data-contrast="high"] body.theme-dark .app {
+  --canvas:#000000; --cream:#000000; --surface:#0a0a0a; --surface-2:#141414; --sand:#141414;
+  --text:#ffffff; --ink:#ffffff; --muted:#ededed; --ink-soft:#ededed;
+  --line:#ffffff; --card-bd:#ffffff; --edge:#ffffff;
+  --teal:#8ff0e2; --teal-dark:#8ff0e2; --teal-fill:#8ff0e2; --teal-fill-hover:#b5f6ec;
+  --primary:#8ff0e2; --btn-bg:#8ff0e2; --btn-fg:#000000; --on-teal:#000000;
+}
+html[data-contrast="high"] body { background-image:none !important; }
+html[data-contrast="high"] .app :is(button, input, select, textarea, a):focus-visible {
+  outline:3px solid currentColor; outline-offset:2px;
+}
+
+html[data-contrast="low"] .app {
+  --canvas:#eef2f1; --cream:#eef2f1; --surface:#f5f8f7; --surface-2:#e6ecea; --sand:#e6ecea;
+  --text:#44514f; --ink:#44514f; --muted:#7f8c8b; --ink-soft:#7f8c8b;
+  --line:#dde5e3; --card-bd:#cdd8d6; --edge:#b9c7c4;
+  --teal:#5a9a93; --teal-dark:#5a9a93; --teal-fill:#6aa7a0; --teal-fill-hover:#5d9a93;
+  --primary:#8ecfc5; --btn-fg:#3c4a48; --on-teal:#f4faf9;
+  --shadow:none; --depth-shadow:none; --depth-highlight:transparent;
+}
+html[data-contrast="low"] .app.theme-dark,
+html[data-contrast="low"] body.theme-dark .app {
+  --canvas:#191f20; --cream:#191f20; --surface:#212829; --surface-2:#262e2f; --sand:#262e2f;
+  --text:#c3cccb; --ink:#c3cccb; --muted:#8c9796; --ink-soft:#8c9796;
+  --line:#2d3536; --card-bd:#333c3d; --edge:#2a3233;
+  --teal:#6fb3a9; --teal-dark:#6fb3a9; --primary:#6fb3a9; --on-teal:#121718;
+}
+html[data-contrast="low"] body { background-image:none !important; }
+
+/* Low sensory mode used to only remove motion, so the rails looked unchanged. Here the student,
+   mentor and parent rails also lose their contrast slab and their bright active pill: a quiet
+   surface, hairline borders, and a single accent bar marking the page you are on.
+   Selectors are deliberately specific so they win over the rail colours in theme-g1.css. */
+html[data-low-sensory="true"] .student-rail,
+html[data-low-sensory="true"] .student-rail:hover,
+html[data-low-sensory="true"] .student-rail:focus-within,
+html[data-low-sensory="true"] .student-rail:has(.pinned-open),
+html[data-low-sensory="true"] .mentor-page .mentor-nav,
+html[data-low-sensory="true"] .mentor-nav,
+html[data-low-sensory="true"] .parent-rail {
+  background:var(--surface) !important;
+  background-image:none !important;
+  border-right:1px solid var(--line) !important;
+  box-shadow:none !important;
+}
+html[data-low-sensory="true"] .student-rail .student-rail-link,
+html[data-low-sensory="true"] .mentor-nav button,
+html[data-low-sensory="true"] .parent-rail .parent-rail-link {
+  color:var(--text) !important;
+  background:transparent !important;
+  border:1px solid transparent !important;
+  box-shadow:none !important;
+  transform:none !important;
+}
+html[data-low-sensory="true"] .student-rail .student-rail-link:hover,
+html[data-low-sensory="true"] .mentor-nav button:hover,
+html[data-low-sensory="true"] .parent-rail .parent-rail-link:hover {
+  background:var(--surface-2) !important;
+  border-color:var(--line) !important;
+}
+html[data-low-sensory="true"] .student-rail .student-rail-link.active,
+html[data-low-sensory="true"] .student-rail .student-rail-link.active:hover,
+html[data-low-sensory="true"] .mentor-page .mentor-nav button.active,
+html[data-low-sensory="true"] .mentor-nav button.active,
+html[data-low-sensory="true"] .parent-rail .parent-rail-link.active {
+  background:var(--surface-2) !important;
+  background-image:none !important;
+  color:var(--text) !important;
+  border:1px solid var(--line) !important;
+  border-left:3px solid var(--teal) !important;
+  box-shadow:none !important;
+}
+html[data-low-sensory="true"] .student-rail .avatar-small,
+html[data-low-sensory="true"] .mentor-nav .avatar-small {
+  background:var(--surface-2) !important;
+  color:var(--text) !important;
+  border:1px solid var(--line) !important;
+}
+html[data-low-sensory="true"] :is(.student-rail-logo, .mentor-rail-logo) {
+  border:1px solid var(--line) !important;
+}
+html[data-low-sensory="true"] .student-rail-link .rail-lock-icon {
+  background:var(--surface-2) !important; color:var(--muted) !important;
+}
+@media (max-width:640px) {
+  html[data-low-sensory="true"] :is(.student-rail, .mentor-nav, .parent-rail) {
+    border-right:0 !important;
+    border-top:1px solid var(--line) !important;
+  }
+}

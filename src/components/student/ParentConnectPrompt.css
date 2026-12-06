@@ -1,0 +1,74 @@
+/* The one-time "connect a parent" card a new student sees after signing in. */
+.parent-prompt-scrim {
+  position: fixed;
+  z-index: 110;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(12, 24, 26, .55);
+  overflow: auto;
+}
+.parent-prompt-card {
+  position: relative;
+  width: min(460px, 100%);
+  padding: 30px 26px 22px;
+  border: 2px solid var(--card-bd, #172629);
+  border-radius: 22px;
+  background: var(--surface, #fff);
+  color: var(--text, #152729);
+  text-align: center;
+}
+.parent-prompt-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 2px solid var(--edge, #172629);
+  border-radius: 50%;
+  background: var(--surface, #fff);
+  color: inherit;
+  cursor: pointer;
+}
+.parent-prompt-icon {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  margin: 0 auto 14px;
+  border: 2px solid var(--edge, #172629);
+  border-radius: 16px;
+  background: var(--mint, #7fdccf);
+  color: #172629;
+}
+.parent-prompt-card h2 { margin: 6px 0 0; font-size: calc(23px * var(--text-scale, 1)); }
+.parent-prompt-card > p { margin: 12px auto 0; max-width: 42ch; color: var(--muted, #5a6d70); line-height: 1.55; }
+.parent-prompt-card .primary-btn { margin-top: 20px; }
+.parent-prompt-code {
+  display: grid;
+  gap: 8px;
+  margin: 20px 0 0;
+  padding: 16px;
+  border: 2px dashed var(--line, #c9d8d6);
+  border-radius: 14px;
+  background: var(--surface-2, #dde9e7);
+}
+.parent-prompt-code > span { color: var(--muted, #5a6d70); font-size: calc(13px * var(--text-scale, 1)); }
+.parent-prompt-code > strong { font-size: calc(26px * var(--text-scale, 1)); letter-spacing: .22em; }
+.parent-prompt-code .secondary-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; justify-self: center; }
+.parent-prompt-actions { margin-top: 18px; }
+.parent-prompt-skip {
+  padding: 10px 16px;
+  border: 0;
+  background: none;
+  color: var(--muted, #5a6d70);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.parent-prompt-error { margin: 12px 0 0; color: var(--warm, #dc6f61); }
+.parent-prompt-note { margin: 16px 0 0; color: var(--muted, #5a6d70); font-size: calc(12px * var(--text-scale, 1)); }

@@ -4,6 +4,7 @@ import { getSessionSubjectLabel } from "../../../constants";
 import { loadStudentHistory, loadStudentProfile } from "../../../mentorContent";
 import { StudentHistory, sessionStatus } from "../StudentHistory";
 import { HandwritingFindings } from "../HandwritingFindings";
+import { useRefreshOnReturn } from "../useRefreshOnReturn";
 
 // One student under this mentor, opened from Settings: sign-up details, the subjects they
 // chose to learn, attendance at a glance and their full session history.
@@ -11,10 +12,13 @@ export function MentorStudentPage({ studentId, onBack, t }) {
   const [profile, setProfile] = useState(null);
   const [sessions, setSessions] = useState([]);
   const [status, setStatus] = useState("loading");
+  const returns = useRefreshOnReturn();
+
+  // Only a different student clears the page; coming back to the tab re-reads it in place.
+  useEffect(() => setStatus("loading"), [studentId]);
 
   useEffect(() => {
     let isCurrent = true;
-    setStatus("loading");
     Promise.all([loadStudentProfile(studentId), loadStudentHistory(studentId)])
       .then(([loadedProfile, loadedSessions]) => {
         if (!isCurrent) return;
@@ -30,7 +34,7 @@ export function MentorStudentPage({ studentId, onBack, t }) {
     return () => {
       isCurrent = false;
     };
-  }, [studentId]);
+  }, [studentId, returns]);
 
   const back = <button type="button" className="mentor-student-back" onClick={onBack}><ArrowLeft size={16} /> {t("md_stuBack")}</button>;
 

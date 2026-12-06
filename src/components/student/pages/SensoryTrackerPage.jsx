@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { Activity, Angry, Frown, Laugh, Meh, Smile, ChevronDown, ChevronUp, Heart, LockKeyhole, Pause, Play, Share2, Sparkles, Users, VolumeX, Wind, X } from "lucide-react";
 import {
   causeOptions,
@@ -13,6 +14,7 @@ import {
 } from "../../../studentSensory";
 import { MoodTrendChart } from "../shared/MoodTrendChart";
 import { formatLocalizedDate } from "../../../constants";
+import { mindfulActivityPath, studentTabPaths } from "../../../routes";
 import "./SensoryTrackerPage.css";
 import { SensorySessionSupport } from "./SensorySessionSupport";
 
@@ -209,6 +211,12 @@ export function SensoryTrackerPage({ studentId, demoMode = false, t, lowSensory 
     [field]: current[field].includes(value) ? current[field].filter((item) => item !== value) : [...current[field], value],
   }));
 
+  // After a check-in that reads as a hard day, the page offers somewhere to go next rather than
+  // leaving the student on the form: Breathing Buddy, the calm corner, or the quiet space.
+  const [offerCalm, setOfferCalm] = useState(false);
+  const needsCalming = (entry) => Number(entry.mood) <= 3
+    || ["stressed", "overwhelmed", "anxious", "angry", "tired", "frustrated"].some((feeling) => entry.emotions?.includes(feeling));
+
   const submit = async (event, quick = false) => {
     event.preventDefault();
     if (!form.mood) {
@@ -258,6 +266,7 @@ export function SensoryTrackerPage({ studentId, demoMode = false, t, lowSensory 
     setSaving(true);
     try {
       await saveStudentCheckin(studentId, checkin);
+      setOfferCalm(needsCalming(checkin));
       await refresh();
       setForm(blankEntry());
       setView("quick");
@@ -340,6 +349,19 @@ export function SensoryTrackerPage({ studentId, demoMode = false, t, lowSensory 
             {view === "quick" && <p className="sensory-private-note"><LockKeyhole size={15} /> {t(parents.length ? "sn_quickPrivateParent" : "sn_quickPrivate")}</p>}
             <button className="sensory-submit" type="submit" aria-disabled={!form.mood || saving} onClick={(event) => { if (saving) event.preventDefault(); }}>{saving ? t("sn_saving") : t(view === "quick" ? "sn_saveQuick" : "sn_saveToday")}</button>
             {formStatus && <p className="sensory-status" role="status" ref={(node) => node?.scrollIntoView({ block: "nearest", behavior: "smooth" })}>{formStatus}</p>}
+            {offerCalm && <div className="sensory-next-step" role="note">
+              <div>
+                <span className="sensory-step">{t("sn_nextEyebrow")}</span>
+                <h3>{t("sn_nextTitle")}</h3>
+                <p>{t("sn_nextCopy")}</p>
+              </div>
+              <div className="sensory-next-actions">
+                <Link className="sensory-next-link" to={mindfulActivityPath("breathing-buddy")}><Wind size={17} /> {t("mcBreathingTitle")}</Link>
+                <button type="button" className="sensory-next-link" onClick={() => setShowCalmCorner(true)}><Heart size={17} /> {t("sn_calmTitle")}</button>
+                <Link className="sensory-next-link" to={studentTabPaths.relax}><Sparkles size={17} /> {t("quietSpaceTitle")}</Link>
+              </div>
+              <button type="button" className="sensory-note-dismiss" onClick={() => setOfferCalm(false)} aria-label={t("close")} title={t("close")}><X size={16} /></button>
+            </div>}
             {!form.mood && !formStatus && <p className="sensory-share-note">{t("sn_pickMood")}</p>}
           </form>
       </section>

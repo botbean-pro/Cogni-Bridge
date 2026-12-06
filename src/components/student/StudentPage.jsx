@@ -39,7 +39,7 @@ export const StudentPage = ({
     {showIntro && (
       <div className={classNames("intro-screen", introExiting && "is-exiting")} aria-label={t("loadingCogniBridge")}>
         <AnimatedLogo />
-        <p>CogniBridge</p>
+        <p>{t("brandName")}</p>
       </div>
     )}
     <div className="student-app-shell">

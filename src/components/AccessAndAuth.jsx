@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ChevronRight,
+  Contrast,
   Eye,
   EyeOff,
   Languages,
@@ -18,6 +19,7 @@ import {
   MENTOR_EMAIL,
   MENTOR_PASSWORD,
   classNames,
+  emailAddressProblem,
   learningLanguages,
   readStudents,
 } from "../constants";
@@ -44,6 +46,9 @@ export const LanguagePicker = ({ value, onChange, t, compact = false }) => (
     {!compact && <small>{t("languageHint")}</small>}
   </label>
 );
+
+// An error is either a catalog key or { key, values } from emailAddressProblem.
+const errorText = (t, error) => (typeof error === "string" ? t(error) : t(error.key, error.values));
 
 const SocialIcon = ({ provider }) => {
   if (provider === "Google") {
@@ -133,6 +138,8 @@ const AuthModal = ({ onClose, onStudentSuccess, onCreateAccount, onMentor, onPar
       setError("");
       if (tab === "parent" && parentSignUp) {
         if (!parentName.trim()) { setError("ms_enterName"); return; }
+        const parentEmailProblem = emailAddressProblem(normalizedEmail);
+        if (parentEmailProblem) { setError(parentEmailProblem); return; }
         const { data, error: signUpError } = await supabase.auth.signUp({
           email: normalizedEmail,
           password,
@@ -356,7 +363,7 @@ const AuthModal = ({ onClose, onStudentSuccess, onCreateAccount, onMentor, onPar
           {error && (
             <div className="error-popup" role="alert">
               <ShieldCheck size={18} />
-              {t(error)}
+              {errorText(t, error)}
             </div>
           )}
 
@@ -381,7 +388,6 @@ const AuthModal = ({ onClose, onStudentSuccess, onCreateAccount, onMentor, onPar
                   ["Google", googleSignIn],
                   ["Apple", () => setError("socialLoginSoon")],
                   ["Microsoft", () => setError("socialLoginSoon")],
-                  ["GitHub", () => setError("socialLoginSoon")],
                 ].map(([label, onClick]) => (
                   <button
                     key={label}
@@ -433,6 +439,8 @@ const AccessibilityPanel = ({
   setTextScale,
   appearance,
   setAppearance,
+  contrast = "normal",
+  setContrast = () => {},
   lowSensory = false,
   setLowSensory = () => {},
   language,
@@ -528,6 +536,21 @@ const AccessibilityPanel = ({
         <option value="dark">{t("darkMode")}</option>
       </select>
     </label>
+
+    {/* Contrast is separate from light/dark: the theme picks the colours, this spreads them apart
+        (high) or brings them closer together (low, for eyes that find strong edges tiring). */}
+    <label className="appearance-row">
+      <strong><Contrast size={17} /> {t("contrastLabel")}</strong>
+      <select
+        value={contrast}
+        onChange={(event) => setContrast(event.target.value)}
+      >
+        <option value="normal">{t("contrastNormal")}</option>
+        <option value="high">{t("contrastHigh")}</option>
+        <option value="low">{t("contrastLow")}</option>
+      </select>
+    </label>
+    <p className="read-aloud-note">{t(contrast === "high" ? "contrastHighNote" : contrast === "low" ? "contrastLowNote" : "contrastNormalNote")}</p>
 
     <label className="appearance-row">
       <strong><VolumeX size={17} /> {t("sn_lowMode")}</strong>
@@ -670,6 +693,13 @@ const CreateAccountPage = ({ onBack, onComplete, t }) => {
       return;
     }
 
+    // A valid-looking domain, checked before the account is created rather than after.
+    const emailProblem = emailAddressProblem(form.email);
+    if (emailProblem) {
+      setError(emailProblem);
+      return;
+    }
+
     if (form.password !== form.confirmPassword) {
       setError("passwordsMismatch");
       return;
@@ -732,6 +762,23 @@ const CreateAccountPage = ({ onBack, onComplete, t }) => {
 
   const showSocialLoginMessage = () => {
     setError("socialLoginSoon");
+  };
+
+  // Google really signs up here instead of showing a placeholder: Supabase runs the OAuth round
+  // trip and App.jsx creates the student profile when the browser comes back.
+  const googleSignUp = () => {
+    setError("");
+    if (!supabaseConfigured) {
+      setError("em_googleNeedsBackend");
+      return;
+    }
+    try { window.sessionStorage.setItem("cognibridge_oauth_role", "student"); } catch { /* storage unavailable */ }
+    supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/` },
+    }).then(({ error: authError }) => {
+      if (authError) setError("googleIdentityError");
+    });
   };
 
   return (
@@ -843,7 +890,7 @@ const CreateAccountPage = ({ onBack, onComplete, t }) => {
             {error && (
               <div className="error-popup" role="alert">
                 <ShieldCheck size={18} />
-                {t(error)}
+                {errorText(t, error)}
               </div>
             )}
 
@@ -854,12 +901,16 @@ const CreateAccountPage = ({ onBack, onComplete, t }) => {
             <div className="auth-divider">{t("continueWith")}</div>
 
             <div className="social-buttons-grid">
-              {["Google", "Apple", "Microsoft", "GitHub"].map((provider) => (
+              {[
+                ["Google", googleSignUp],
+                ["Apple", showSocialLoginMessage],
+                ["Microsoft", showSocialLoginMessage],
+              ].map(([provider, onClick]) => (
                 <button
                   key={provider}
                   type="button"
                   className="social-btn"
-                  onClick={showSocialLoginMessage}
+                  onClick={onClick}
                 >
                   <SocialIcon provider={provider} />
                   {provider}

@@ -258,7 +258,20 @@ const MAX_DOCUMENT_CHARS = 8000;
 // Leave room for a complete JSON study pack; a truncated reply can't be parsed.
 const MIN_DOCUMENT_RESPONSE_TOKENS = 700;
 
+// Ideas for a mentor reading a shared sensory check-in. The browser sends ratings and the
+// student's own note, never a name or an id, so nothing identifying leaves the app.
+const supportInstructions =
+  "You help a teacher support a neurodivergent student who has just shared a wellbeing check-in. " +
+  "You are given the student's mood, feelings, energy and comfort ratings, what kind of help they asked for, " +
+  "and sometimes a short note in their own words. Suggest three things the teacher could try in the next lesson. " +
+  "Each idea must be one sentence, concrete and doable in a classroom or an online session, and it must respond to " +
+  "what this check-in actually says. Never diagnose, never name a condition, never suggest medication or therapy, " +
+  "and never suggest contacting anyone outside the school. If the note mentions harm to the student or to others, " +
+  "make the first idea about telling the school's safeguarding lead today. " +
+  "Return only valid JSON with this exact shape: {\"ideas\": [string, string, string]}.";
+
 const taskInstructionsFor = (task) => ({
+  support: supportInstructions,
   mcq: quizInstructions,
   translate: translationInstructions,
   audio: audioInstructions,
@@ -432,6 +445,36 @@ export default async function handler(request, response) {
       console.error("Handwriting analysis failed:", error);
       return reply(response, 502, { error: "Handwriting analysis is unavailable right now." });
     } finally {
+      if (userClient && tokens > 0) await userClient.rpc("record_ai_usage", { p_tokens: tokens });
+    }
+  }
+
+  if (task === "support") {
+    if (!isValidMessages(messages) || messages.length !== 1) {
+      return reply(response, 400, { error: "A check-in summary is required." });
+    }
+    const userClient = supabaseUrl && supabaseAnonKey ? await getUserClient(request) : null;
+    if (supabaseUrl && supabaseAnonKey && !userClient) {
+      return reply(response, 401, { error: "Sign in to get support ideas." });
+    }
+    let tokens = 0;
+    try {
+      const upstream = await callOpenRouter(messages, "support", supportedLanguages.has(language) ? language : "English", 500);
+      const data = await upstream.json().catch(() => ({}));
+      if (!upstream.ok) {
+        return reply(response, 502, { error: "Support ideas are unavailable right now." });
+      }
+      const content = data.choices?.[0]?.message?.content || "";
+      tokens = data.usage?.total_tokens || estimateTokens(supportInstructions + content);
+      const parsed = JSON.parse(content.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, ""));
+      const ideas = cleanList(parsed?.ideas, 3, 240);
+      if (ideas.length < 2) return reply(response, 502, { error: "Support ideas are unavailable right now." });
+      return reply(response, 200, { ideas });
+    } catch (error) {
+      console.error("Support ideas failed:", error);
+      return reply(response, 502, { error: "Support ideas are unavailable right now." });
+    } finally {
+      // Recorded like other model use, but a mentor's ideas are never blocked by a daily chat limit.
       if (userClient && tokens > 0) await userClient.rpc("record_ai_usage", { p_tokens: tokens });
     }
   }

@@ -94,6 +94,7 @@ export async function askLearningAssistant(conversation, task = "chat", language
 export const speechLanguages = {
   English: "en-IN", Hindi: "hi-IN", Bengali: "bn-IN", Telugu: "te-IN", Marathi: "mr-IN", Tamil: "ta-IN",
   Gujarati: "gu-IN", Kannada: "kn-IN", Malayalam: "ml-IN", Punjabi: "pa-IN", French: "fr-FR", German: "de-DE",
+  Spanish: "es-ES", Chinese: "zh-CN", Sanskrit: "sa-IN",
 };
 
 export function parseQuiz(responseText) {

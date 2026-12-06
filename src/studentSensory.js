@@ -149,14 +149,58 @@ export async function loadStudentResponses() {
     .not("mentor_message", "eq", ""));
 }
 
+// Shared check-ins written for the mentor inbox so the page shows what a real week looks like on a
+// project with few assigned students. They are flagged `sample`, carry no student id a mentor could
+// open, and are appended after the real rows. Timestamps are relative so they never look stale.
+const hoursAgo = (hours) => new Date(Date.now() - hours * 3600 * 1000).toISOString();
+
+export const sampleSharedCheckins = [
+  {
+    id: "sample-checkin-1", student_id: "sample-student-1", student_name: "Aarav Kulkarni", sample: true,
+    created_at: hoursAgo(3), mood: 2, emotions: ["overwhelmed", "tired"], energy: 2, comfort: 2,
+    causes: ["sensory"], mentor_help: "check_in", shared_with_mentor: true,
+    mentor_message: "The classroom was really loud today and I couldn't follow the last part of the lesson.",
+  },
+  {
+    id: "sample-checkin-2", student_id: "sample-student-2", student_name: "Ishita Raman", sample: true,
+    created_at: hoursAgo(9), mood: 4, emotions: ["calm", "excited"], energy: 4, comfort: 4,
+    causes: ["school"], mentor_help: "none", shared_with_mentor: true,
+    day_note: "The practice questions made sense today.",
+  },
+  {
+    id: "sample-checkin-3", student_id: "sample-student-3", student_name: "Zoya Khan", sample: true,
+    created_at: hoursAgo(20), mood: 1, emotions: ["anxious", "stressed"], energy: 2, comfort: 1,
+    causes: ["homework"], mentor_help: "school", shared_with_mentor: true,
+    mentor_message: "I have three submissions due on the same day and I don't know which to start.",
+  },
+  {
+    id: "sample-checkin-4", student_id: "sample-student-4", student_name: "Neel Prasad", sample: true,
+    created_at: hoursAgo(28), mood: 3, emotions: ["confused"], energy: 3, comfort: 3,
+    causes: ["school"], mentor_help: "feelings", shared_with_mentor: true,
+    mentor_message: "I get frustrated halfway through writing and I'm not sure why.",
+  },
+  {
+    id: "sample-checkin-5", student_id: "sample-student-5", student_name: "Tara Menon", sample: true,
+    created_at: hoursAgo(34), mood: 2, emotions: ["lonely"], energy: 3, comfort: 2,
+    causes: ["friends"], mentor_help: "check_in", shared_with_mentor: true,
+    day_note: "Group work was hard. I'd rather work on my own next time.",
+  },
+  {
+    id: "sample-checkin-6", student_id: "sample-student-6", student_name: "Dev Chatterjee", sample: true,
+    created_at: hoursAgo(46), mood: 5, emotions: ["happy"], energy: 5, comfort: 4,
+    causes: ["event"], mentor_help: "none", shared_with_mentor: true,
+    day_note: "Finished the whole worksheet without a break.",
+  },
+];
+
 export async function loadMentorCheckins(mentorId) {
-  if (!supabase) return { checkins: [], notifications: [], students: [] };
+  if (!supabase) return { checkins: sampleSharedCheckins, notifications: [], students: [] };
   const assignments = throwIfError(await supabase
     .from("mentor_student_assignments")
     .select("student_id")
     .eq("mentor_id", mentorId));
   const studentIds = assignments.map(({ student_id: studentId }) => studentId);
-  if (!studentIds.length) return { checkins: [], notifications: [], students: [] };
+  if (!studentIds.length) return { checkins: sampleSharedCheckins, notifications: [], students: [] };
 
   const [checkins, notifications, students] = await Promise.all([
     supabase.from("sensory_checkins")
@@ -173,7 +217,7 @@ export async function loadMentorCheckins(mentorId) {
       .in("id", studentIds),
   ]);
   return {
-    checkins: throwIfError(checkins),
+    checkins: [...throwIfError(checkins), ...sampleSharedCheckins],
     notifications: throwIfError(notifications),
     students: throwIfError(students),
   };

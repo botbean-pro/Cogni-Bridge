@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { navigation, classNames } from "../../constants";
 import { LogoImage } from "../Brand";
-import { BookOpen, Compass, Crown, Ellipsis, Headphones, Heart, LockKeyhole, PanelLeftClose, PanelLeftOpen, Sparkles } from "lucide-react";
+import { BookOpen, Compass, Crown, Ellipsis, Headphones, Heart, LockKeyhole, PanelLeftClose, PanelLeftOpen, PenLine, Sparkles } from "lucide-react";
 import { studentTabPaths } from "../../routes";
 import { usePageTitle } from "../../pageTitle";
 import { useActiveTabInView } from "../../useRailScroll";
@@ -18,6 +18,7 @@ const navigationLabels = {
   careers: "careerOptions",
   premium: "premiumFlow",
   relax: "quietSpaceTitle",
+  worksheets: "ws_title",
 };
 
 export const railLabel = (t, tab) => t(tab === "mindful" ? "mcTitle" : navigationLabels[tab] || tab);
@@ -31,6 +32,7 @@ export const studentRailItems = (signedIn, sensoryTrackerEnabled) => (signedIn
     [Crown, "premium"],
     [Compass, "careers"],
     [Sparkles, "mindful"], [Headphones, "relax"],
+    [PenLine, "worksheets"],
     ...(sensoryTrackerEnabled ? [[Heart, "sensory"]] : []),
     ...navigation.filter(([, , tab]) => tab === "leaderboard").map(([Icon, , tab]) => [Icon, tab]),
   ]
@@ -51,7 +53,7 @@ export const StudentSidebar = ({ activeTab, onNavigate, signedIn, sensoryTracker
     <div className={classNames("student-sidebar", pinnedOpen && "pinned-open")}>
       <div className="student-rail-brand">
         <span className="student-rail-logo"><LogoImage size={42} /></span>
-        <span className="student-rail-brand-copy"><strong>CogniBridge</strong><small>{t("learnTogether")}</small></span>
+        <span className="student-rail-brand-copy"><strong>{t("brandName")}</strong><small>{t("learnTogether")}</small></span>
         <button type="button" className="student-rail-toggle" onClick={() => setPinnedOpen((open) => !open)} aria-label={pinnedOpen ? t("collapseNavigation") : t("expandNavigation")} aria-expanded={pinnedOpen}>
           {pinnedOpen ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
         </button>

@@ -1,0 +1,36 @@
+/* Printable fine-motor worksheets. On paper the app chrome goes away and each sheet gets a page. */
+.worksheets-page { display: grid; gap: 20px; max-width: 980px; }
+.worksheets-head { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; justify-content: space-between; }
+.worksheets-head h1 { margin: 6px 0 0; }
+.worksheets-head > div > p { margin: 10px 0 0; max-width: 60ch; color: var(--muted); line-height: 1.55; }
+.worksheets-suggested { font-weight: 700; }
+.worksheets-print { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.worksheets-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.worksheets-filters button {
+  padding: 8px 14px;
+  border: 2px solid var(--edge);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.worksheets-filters button.active { background: var(--primary); color: #172629; }
+.worksheet-card { padding: 20px; border: 2px solid var(--card-bd); border-radius: var(--r-m); background: var(--surface); }
+.worksheet-card header h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; font-size: calc(19px * var(--text-scale, 1)); }
+.worksheet-card header p { margin: 8px 0 0; color: var(--muted); line-height: 1.5; }
+.worksheet-tag { padding: 3px 9px; border: 1px solid var(--teal); border-radius: 999px; color: var(--teal); font-size: calc(11px * var(--text-scale, 1)); font-weight: 800; text-transform: uppercase; }
+.worksheet-sheet { display: block; width: 100%; height: auto; margin: 16px 0 0; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.worksheet-foot { margin: 12px 0 0; color: var(--muted); font-size: calc(13px * var(--text-scale, 1)); }
+.worksheets-note { color: var(--muted); font-size: calc(13px * var(--text-scale, 1)); }
+
+@media print {
+  .student-rail, .student-topbar, .accessibility-panel, .quiet-player, .worksheets-print,
+  .worksheets-filters, .worksheets-note { display: none !important; }
+  .worksheets-page { max-width: none; gap: 0; }
+  .worksheet-card { padding: 0 0 12px; border: 0; break-after: page; background: #fff; }
+  .worksheet-card:last-of-type { break-after: auto; }
+  .worksheet-sheet { border: 0; }
+  .worksheet-tag { display: none; }
+}

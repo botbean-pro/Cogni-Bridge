@@ -134,3 +134,11 @@
 .mood-donut-slice.is-dimmed { opacity:.5; }
 .mood-donut-center { position:absolute; inset:0; display:grid; place-content:center; justify-items:center; gap:4px; padding:0 30%; color:var(--text); font-weight:700; text-align:center; font-size:calc(14px * var(--text-scale, 1)); line-height:1.25; pointer-events:none; }
 .reduced-motion .mood-donut-slice,.low-sensory-mode .mood-donut-slice { transition:none; }
+
+/* Where to go next after a check-in that reads as a hard day. */
+.sensory-next-step { position:relative; display:grid; gap:14px; margin-top:16px; padding:18px 44px 18px 18px; border:2px solid var(--card-bd); border-radius:var(--r-m); background:var(--surface-2); }
+.sensory-next-step h3 { margin:6px 0 0; font-size:calc(17px * var(--text-scale,1)); }
+.sensory-next-step > div > p { margin:7px 0 0; color:var(--muted); line-height:1.5; }
+.sensory-next-actions { display:flex; flex-wrap:wrap; gap:9px; }
+.sensory-next-link { display:inline-flex; align-items:center; gap:8px; padding:10px 15px; border:2px solid var(--edge); border-radius:999px; background:var(--surface); color:var(--text); font:inherit; font-weight:700; text-decoration:none; cursor:pointer; }
+.sensory-next-step .sensory-note-dismiss { position:absolute; top:12px; right:12px; }

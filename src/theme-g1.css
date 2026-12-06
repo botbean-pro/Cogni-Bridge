@@ -324,16 +324,36 @@ input:focus, select:focus, textarea:focus { outline:3px solid var(--mint); outli
 .relax-sound-card p, .relax-room-intro > p:last-child, .relax-kind-note { color:var(--ink-soft) !important; }
 .relax-controls input { accent-color:var(--primary); }
 
-.mindful-corner:not(.theme-high-contrast), .theme-dark .mindful-corner:not(.theme-high-contrast), .theme-dark .mindful-corner.theme-colorful {
-  --mc-bg:var(--canvas); --mc-surface:var(--surface); --mc-ink:var(--text); --mc-muted:var(--ink-soft); --mc-accent:var(--teal); --mc-soft:var(--sand); --mc-line:var(--card-bd);
+/* The Mindful Corner's three visual themes. Each one sets the whole --mc-* palette, so switching
+   theme in its own settings panel is plainly visible; Calm is the one that follows the app theme. */
+.mindful-corner.theme-calm {
+  --mc-bg:var(--canvas); --mc-surface:var(--surface); --mc-ink:var(--text); --mc-muted:var(--ink-soft);
+  --mc-accent:var(--teal); --mc-soft:var(--sand); --mc-line:var(--card-bd);
+  --mc-icon-bg:var(--mint); --mc-icon-ink:#172629; --mc-primary-bg:var(--primary); --mc-primary-ink:#172629;
 }
-.mindful-corner.theme-colorful { --mc-accent:var(--warm); }
+.mindful-corner.theme-colorful {
+  --mc-bg:#fdf3ea; --mc-surface:#fffaf4; --mc-ink:#3a2142; --mc-muted:#6c4a73;
+  --mc-accent:#8a3fb0; --mc-soft:#f6e3fb; --mc-line:#3a2142;
+  --mc-icon-bg:#ffd166; --mc-icon-ink:#3a2142; --mc-primary-bg:#ff8ac4; --mc-primary-ink:#3a2142;
+}
+.mindful-corner.theme-high-contrast {
+  --mc-bg:#ffffff; --mc-surface:#ffffff; --mc-ink:#000000; --mc-muted:#1c1c1c;
+  --mc-accent:#000000; --mc-soft:#f0f0f0; --mc-line:#000000;
+  --mc-icon-bg:#ffffff; --mc-icon-ink:#000000; --mc-primary-bg:#000000; --mc-primary-ink:#ffffff;
+}
+.theme-dark .mindful-corner.theme-colorful {
+  --mc-bg:#1b1026; --mc-surface:#271634; --mc-ink:#f6e9ff; --mc-muted:#cdb0da;
+  --mc-accent:#e0a9ff; --mc-soft:#352045; --mc-line:#5a3a6e;
+  --mc-icon-bg:#ffb347; --mc-icon-ink:#2a1430; --mc-primary-bg:#ff8ac4; --mc-primary-ink:#2a1430;
+}
 .mindful-corner :is(.mc-card, .mc-home, .mc-settings-button, .mc-signin-gate, .mc-top button) { border:2px solid var(--mc-line) !important; }
-.mindful-corner .mc-card { border-radius:var(--r-m) !important; background:var(--surface) !important; }
+.mindful-corner .mc-card { border-radius:var(--r-m) !important; background:var(--mc-surface) !important; }
+.mindful-corner.theme-high-contrast :is(.mc-card, .mc-signin-gate) { border-width:3px !important; }
 .mindful-corner :is(.mc-home, .mc-settings-button, .mc-top button, .mc-filters button) { border-radius:var(--r-btn) !important; }
-.mindful-corner .mc-card-icon { background:var(--mint); border:2px solid var(--edge); border-radius:46% 54% 50% 50% / 52% 46% 54% 48%; color:#172629 !important; }
-.mindful-corner .mc-primary { background:var(--primary) !important; color:#172629 !important; }
-.theme-dark .mindful-corner:not(.theme-high-contrast) :is(.mc-primary, .mc-filters button.active, .mc-clue-next) { color:#172629 !important; }
+.mindful-corner .mc-card-icon { background:var(--mc-icon-bg); border:2px solid var(--mc-line); border-radius:46% 54% 50% 50% / 52% 46% 54% 48%; color:var(--mc-icon-ink) !important; }
+.mindful-corner.theme-high-contrast .mc-card-icon { border-radius:8px; }
+.mindful-corner .mc-primary { background:var(--mc-primary-bg) !important; color:var(--mc-primary-ink) !important; }
+.mindful-corner :is(.mc-filters button.active, .mc-clue-next) { background:var(--mc-primary-bg) !important; color:var(--mc-primary-ink) !important; }
 
 .leaderboard-row.leaderboard-rank-1 { background:var(--warm-soft) !important; background-image:none !important; }
 .leaderboard-row.leaderboard-rank-1 :is(span, strong, p) { color:#172629; }

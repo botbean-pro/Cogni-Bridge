@@ -1,4 +1,4 @@
-import { supabase } from "./supabaseClient";
+import { supabase, supabaseConfigured } from "./supabaseClient";
 import { fetchWithAuth } from "./components/student/flow/flowApi";
 
 const throwIfError = ({ data, error }) => {
@@ -46,8 +46,44 @@ export async function loadMentorLearningActivity() {
   return throwIfError(await supabase.rpc("mentor_student_activity"));
 }
 
+// Showcase names so the board reads like a staffroom even on a project with one or two real
+// mentor accounts. They are flagged `sample` and the page labels them; their session counts come
+// from a hash of the name, so a mentor sees the same board every visit instead of new numbers.
+const sampleMentorNames = [
+  "Ananya Iyer", "Rohan Mehta", "Fatima Sheikh", "Vikram Nair", "Priya Deshpande",
+  "Arjun Banerjee", "Meera Krishnan", "Daniel Dsouza", "Sana Qureshi", "Kabir Grewal",
+  "Lakshmi Raghavan", "Tenzin Dorje",
+];
+
+const nameSeed = (name) => Array.from(name).reduce((total, character) => (total * 31 + character.charCodeAt(0)) % 100000, 7);
+
+export const sampleMentorRows = sampleMentorNames.map((display_name) => {
+  const seed = nameSeed(display_name);
+  const sessions = 3 + (seed % 26);
+  return {
+    mentor_id: `sample-${seed}`,
+    display_name,
+    sessions_taught: sessions,
+    // Ten points a session, like the real rows, plus a steady bonus for the extras a mentor does.
+    points: sessions * 10 + (seed % 7) * 5,
+    sample: true,
+  };
+});
+
+// In demo mode there is no mentor_leaderboard function to call, so the board is the showcase names
+// plus one row standing in for whoever is signed in to the demo portal.
+export const DEMO_MENTOR_ID = "demo-mentor";
+
 export async function loadMentorLeaderboard() {
-  return throwIfError(await supabase.rpc("mentor_leaderboard"));
+  if (!supabaseConfigured) {
+    return [...sampleMentorRows, { mentor_id: DEMO_MENTOR_ID, display_name: "Priya Sharma", sessions_taught: 24, points: 265 }]
+      .sort((left, right) => Number(right.points) - Number(left.points));
+  }
+  const rows = throwIfError(await supabase.rpc("mentor_leaderboard")) || [];
+  return [...rows, ...sampleMentorRows]
+    .sort((left, right) => Number(right.points) - Number(left.points)
+      || Number(right.sessions_taught) - Number(left.sessions_taught)
+      || String(left.display_name).localeCompare(String(right.display_name)));
 }
 
 export async function createSession(mentorId, session) {
@@ -234,4 +270,17 @@ export async function loadStudentHistory(studentId) {
 
 export async function setMyStudent(studentId, assigned) {
   throwIfError(await supabase.rpc("set_my_student", { p_student_id: studentId, p_assigned: assigned }));
+}
+
+// AI ideas for a shared sensory check-in. Only the ratings, the kind of help asked for and the
+// student's own note are sent; no name, email or id goes to the model.
+export async function loadSupportIdeas(summary, language = "English") {
+  const response = await fetchWithAuth("/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ task: "support", language, messages: [{ role: "user", content: summary }] }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "Support ideas are unavailable right now.");
+  return Array.isArray(data.ideas) ? data.ideas : [];
 }

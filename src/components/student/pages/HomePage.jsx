@@ -133,7 +133,11 @@ function HomeHero({ onSignIn, onExploreSessions, onScrollToAbout, t }) {
     <section className="home-hero">
       <div className="home-hero-copy">
         <p className="hero-eyebrow">{t("learnBeyondBorders")}</p>
-        <p className="home-brand-mark" aria-label="CogniBridge"><span className="home-brand-wordmark" data-brand="CogniBridge">Cogni<span className="home-brand-bridge">Bridge</span></span></p>
+        {/* The two-tone wordmark only works for the Latin spelling; in the other scripts the
+            hero shows the name as one word so it still changes with the language. */}
+        <p className="home-brand-mark" aria-label={t("brandName")}>{t("brandName") === "CogniBridge"
+          ? <span className="home-brand-wordmark" data-brand="CogniBridge">Cogni<span className="home-brand-bridge">Bridge</span></span>
+          : <span className="home-brand-wordmark" data-brand={t("brandName")}>{t("brandName")}</span>}</p>
         <h1 className="home-hero-tagline"><span className="tagline-hindi" lang="hi">सपनों की उड़ान</span><br /><span>for <em className="hl-warm">Every</em> <em className="hl-teal">Learner</em></span></h1>
         <p className="hero-description">{t("homeHeroDescription")}</p>
         <div className="hero-actions">
