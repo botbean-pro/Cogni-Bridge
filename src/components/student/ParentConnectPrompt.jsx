@@ -68,7 +68,7 @@ export function ParentConnectPrompt({ studentId, onDone, t = (key) => key }) {
       <button type="button" className="parent-prompt-close" onClick={close} aria-label={t("close")}><X size={18} /></button>
       <span className="parent-prompt-icon" aria-hidden="true"><Users size={24} /></span>
       <p className="eyebrow">{t("pp_eyebrow")}</p>
-      <h2 id="parent-prompt-title">{t("connectParentGuardian")}</h2>
+      <h2 id="parent-prompt-title">{t("ms_pcHeading")}</h2>
       <p>{t("pp_copy")}</p>
 
       {code

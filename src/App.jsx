@@ -38,13 +38,18 @@ import { ErrorBoundary } from "./components/shared/ErrorBoundary";
 import { loadStudentCheckins } from "./studentSensory";
 import { addLocalScreenTime, localDateKey, recordScreenTime } from "./screenTime";
 import { BreakLockScreen, useBreakTimer } from "./components/student/BreakLockScreen";
+import { cancelGoogleOneTap, googleIdentityAvailable, showGoogleOneTap } from "./googleIdentity";
 
-// Supabase clears the sign-in details out of the URL once it has read them, so a failed Google
-// return (a redirect_to the project doesn't allow, a cancelled consent screen) is read first.
-const googleReturnError = (() => {
+// Supabase clears the sign-in details out of the URL once it has read them, so a failed Google or
+// Microsoft return (a redirect_to the project doesn't allow, a cancelled consent screen) is read first.
+const oauthReturnError = (() => {
   if (typeof window === "undefined") return "";
   const params = new URLSearchParams(`${window.location.search.replace(/^\?/, "")}&${window.location.hash.replace(/^#/, "")}`);
   return params.get("error_description") || params.get("error") || "";
+})();
+// Which button started it, saved by startOAuthSignIn in AccessAndAuth.jsx.
+const oauthReturnProvider = (() => {
+  try { return window.sessionStorage.getItem("cognibridge_oauth_provider") || "Google"; } catch { return "Google"; }
 })();
 
 const readPreferredSubjects = (email) => {
@@ -477,7 +482,9 @@ const App = () => {
           return;
         }
         // Google sign-in must land on the side the person chose; mentors use their own credentials.
-        if (oauthRole && profile.role !== oauthRole) {
+        // One Tap ("auto") has no side chosen, so it opens the account as whatever it is, student or parent.
+        const wrongSide = oauthRole === "auto" ? profile.role === "mentor" : Boolean(oauthRole) && profile.role !== oauthRole;
+        if (wrongSide) {
           notify(t(profile.role === "mentor" ? "ms_mentorOnlyEmail" : profile.role === "parent" ? "ms_wrongRoleParent" : "ms_wrongRoleStudent"));
           supabase.auth.signOut();
           return;
@@ -724,16 +731,29 @@ const App = () => {
     window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(""), 2800);
   };
-  // A Google sign-in that comes back without a session says so, instead of looking like nothing happened.
+  // A social sign-in that comes back without a session says so, instead of looking like nothing happened.
   useEffect(() => {
-    if (!googleReturnError) return;
-    console.error(`Google sign-in returned: ${googleReturnError}`);
-    notify(t("googleReturnError"));
+    if (!oauthReturnError) return;
+    console.error(`${oauthReturnProvider} sign-in returned: ${oauthReturnError}`);
+    notify(t("googleReturnError", { provider: oauthReturnProvider }));
     const kept = new URLSearchParams(window.location.search);
     ["error", "error_code", "error_description"].forEach((name) => kept.delete(name));
     const query = kept.toString();
     window.history.replaceState({}, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
   }, []);
+
+  // A signed-out visitor who is already signed in to Google in this browser gets Google's closable
+  // "Continue as …" popup (googleIdentity.js). It is put away while a sign-in form is open, since
+  // that form has its own Google button.
+  const oneTapAllowed = googleIdentityAvailable && authReady && !authSession?.user && !loginOpen && !createAccountOpen && !mentorOpen;
+  useEffect(() => {
+    if (!oneTapAllowed) return undefined;
+    showGoogleOneTap((error) => {
+      console.error(`Google One Tap sign-in failed: ${error?.message || error}`);
+      notify(t("googleIdentityError", { provider: "Google" }));
+    });
+    return () => cancelGoogleOneTap();
+  }, [oneTapAllowed]);
 
   // Every 30 minutes on the site a signed-in student gets a notification and a 5-minute screen break.
   const breakLockUntil = useBreakTimer({

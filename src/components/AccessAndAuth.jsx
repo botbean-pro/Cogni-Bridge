@@ -24,6 +24,7 @@ import {
   readStudents,
 } from "../constants";
 import { supabase, supabaseConfigured } from "../supabaseClient";
+import { googleIdentityAvailable, renderGoogleButton } from "../googleIdentity";
 import { supportsReadAloud } from "./student/flow/readAloud";
 
 export const LanguagePicker = ({ value, onChange, t, compact = false }) => (
@@ -62,14 +63,6 @@ const SocialIcon = ({ provider }) => {
     );
   }
 
-  if (provider === "Apple") {
-    return (
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
-        <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09l.01-.01zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z" />
-      </svg>
-    );
-  }
-
   if (provider === "Microsoft") {
     return (
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
@@ -81,11 +74,80 @@ const SocialIcon = ({ provider }) => {
     );
   }
 
+  return null;
+};
+
+// The sign-in buttons, by the name shown on them, and Supabase's name for each provider.
+// Microsoft accounts go through Supabase's Azure provider, which needs the email scope
+// or it can return an account with no address.
+const oauthProviders = {
+  Google: { id: "google" },
+  Microsoft: { id: "azure", scopes: "email" },
+};
+const socialProviders = Object.keys(oauthProviders);
+
+// Sign-in leaves the page; App.jsx reads the role on return to enforce it, and the provider to
+// name it if the sign-in fails. sessionStorage keeps both in this tab, like the session itself,
+// so an abandoned attempt can't make another tab's sign-in look like the wrong role.
+const startOAuthSignIn = (provider, role, setError) => {
+  const { id, scopes } = oauthProviders[provider];
+  try {
+    window.sessionStorage.setItem("cognibridge_oauth_role", role);
+    window.sessionStorage.setItem("cognibridge_oauth_provider", provider);
+  } catch { /* storage unavailable */ }
+  supabase.auth.signInWithOAuth({
+    provider: id,
+    // The trailing slash matters: a project's "https://host/**" redirect entry doesn't match
+    // a bare origin, so Supabase would fall back to the project's own site URL instead.
+    options: { redirectTo: `${window.location.origin}/`, ...(scopes ? { scopes } : {}) },
+  }).then(({ error: authError }) => {
+    if (authError) setError({ key: "googleIdentityError", values: { provider } });
+  });
+};
+
+// Google's own button (a popup that names this site, see googleIdentity.js), sized to its grid cell.
+// Until it has drawn, and wherever Google's script can't load, the plain redirect button shows instead.
+const GoogleIdentityButton = ({ role, onError, fallback }) => {
+  const cell = useRef(null);
+  const holder = useRef(null);
+  const [drawn, setDrawn] = useState(false);
+  const errorRef = useRef(onError);
+  errorRef.current = onError;
+
+  useEffect(() => {
+    let cancelled = false;
+    const element = holder.current;
+    const dark = Boolean(cell.current?.closest(".theme-dark")) || document.body.classList.contains("theme-dark");
+    renderGoogleButton(element, {
+      role,
+      dark,
+      width: cell.current?.clientWidth,
+      onError: (error) => errorRef.current?.(error),
+    }).then(() => {
+      if (!cancelled) setDrawn(true);
+    }).catch(() => { /* keep the redirect button */ });
+    return () => { cancelled = true; };
+  }, [role]);
+
   return (
-    <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
-      <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z" />
-    </svg>
+    <div className="google-identity-cell" ref={cell}>
+      <div ref={holder} className="google-identity-button" />
+      {!drawn && fallback}
+    </div>
   );
+};
+
+const SocialButton = ({ provider, role, onClick, onError }) => {
+  const plain = (
+    <button type="button" className="social-btn" onClick={onClick}>
+      <SocialIcon provider={provider} />
+      {provider}
+    </button>
+  );
+  if (provider === "Google" && googleIdentityAvailable) {
+    return <GoogleIdentityButton role={role} onError={onError} fallback={plain} />;
+  }
+  return plain;
 };
 
 const AuthModal = ({ onClose, onStudentSuccess, onCreateAccount, onMentor, onParent, t }) => {
@@ -216,25 +278,23 @@ const AuthModal = ({ onClose, onStudentSuccess, onCreateAccount, onMentor, onPar
     setError("accountNotFound");
   };
 
-  const googleSignIn = () => {
+  const googleError = () => setError({ key: "googleIdentityError", values: { provider: "Google" } });
+
+  const socialSignIn = (provider) => {
+    setError("");
     if (supabaseConfigured) {
-      // Google sign-in leaves the page; App.jsx reads this on return to enforce the chosen role.
-      // sessionStorage keeps it in this tab, like the session itself, so an abandoned attempt
-      // can't make another tab's sign-in look like the wrong role.
-      try { window.sessionStorage.setItem("cognibridge_oauth_role", tab); } catch { /* storage unavailable */ }
-      supabase.auth.signInWithOAuth({
-        provider: "google",
-        // The trailing slash matters: a project's "https://host/**" redirect entry doesn't match
-        // a bare origin, so Supabase would fall back to the project's own site URL instead.
-        options: { redirectTo: `${window.location.origin}/` },
-      }).then(({ error: authError }) => {
-        if (authError) setError("googleIdentityError");
-      });
+      startOAuthSignIn(provider, tab, setError);
       return;
     }
 
     if (tab === "parent") {
       setError("ms_parentSecure");
+      return;
+    }
+
+    // Demo mode has no auth server; only Google can sign in there, through Google's own script.
+    if (provider !== "Google") {
+      setError({ key: "em_googleNeedsBackend", values: { provider } });
       return;
     }
 
@@ -266,7 +326,7 @@ const AuthModal = ({ onClose, onStudentSuccess, onCreateAccount, onMentor, onPar
           }
           onStudentSuccess(payload.email);
         } catch {
-          setError("googleIdentityError");
+          setError({ key: "googleIdentityError", values: { provider: "Google" } });
         }
       },
     });
@@ -384,20 +444,8 @@ const AuthModal = ({ onClose, onStudentSuccess, onCreateAccount, onMentor, onPar
               </div>
               <div className="auth-divider">{t("continueWith")}</div>
               <div className="social-buttons-grid">
-                {[
-                  ["Google", googleSignIn],
-                  ["Apple", () => setError("socialLoginSoon")],
-                  ["Microsoft", () => setError("socialLoginSoon")],
-                ].map(([label, onClick]) => (
-                  <button
-                    key={label}
-                    type="button"
-                    className="social-btn"
-                    onClick={onClick}
-                  >
-                    <SocialIcon provider={label} />
-                    {label}
-                  </button>
+                {socialProviders.map((provider) => (
+                  <SocialButton key={provider} provider={provider} role={tab} onClick={() => socialSignIn(provider)} onError={googleError} />
                 ))}
               </div>
               {!supabaseConfigured && (
@@ -413,11 +461,10 @@ const AuthModal = ({ onClose, onStudentSuccess, onCreateAccount, onMentor, onPar
               {!parentSignUp && (
                 <>
                   <div className="auth-divider">{t("continueWith")}</div>
-                  <div className="social-buttons-grid" style={{ gridTemplateColumns: "1fr" }}>
-                    <button type="button" className="social-btn" onClick={googleSignIn}>
-                      <SocialIcon provider="Google" />
-                      Google
-                    </button>
+                  <div className="social-buttons-grid">
+                    {socialProviders.map((provider) => (
+                      <SocialButton key={provider} provider={provider} role={tab} onClick={() => socialSignIn(provider)} onError={googleError} />
+                    ))}
                   </div>
                 </>
               )}
@@ -760,25 +807,14 @@ const CreateAccountPage = ({ onBack, onComplete, t }) => {
     }
   };
 
-  const showSocialLoginMessage = () => {
-    setError("socialLoginSoon");
-  };
-
-  // Google really signs up here instead of showing a placeholder: Supabase runs the OAuth round
-  // trip and App.jsx creates the student profile when the browser comes back.
-  const googleSignUp = () => {
+  // Supabase runs the OAuth round trip and App.jsx creates the student profile when the browser comes back.
+  const socialSignUp = (provider) => {
     setError("");
     if (!supabaseConfigured) {
-      setError("em_googleNeedsBackend");
+      setError({ key: "em_googleNeedsBackend", values: { provider } });
       return;
     }
-    try { window.sessionStorage.setItem("cognibridge_oauth_role", "student"); } catch { /* storage unavailable */ }
-    supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: `${window.location.origin}/` },
-    }).then(({ error: authError }) => {
-      if (authError) setError("googleIdentityError");
-    });
+    startOAuthSignIn(provider, "student", setError);
   };
 
   return (
@@ -901,20 +937,14 @@ const CreateAccountPage = ({ onBack, onComplete, t }) => {
             <div className="auth-divider">{t("continueWith")}</div>
 
             <div className="social-buttons-grid">
-              {[
-                ["Google", googleSignUp],
-                ["Apple", showSocialLoginMessage],
-                ["Microsoft", showSocialLoginMessage],
-              ].map(([provider, onClick]) => (
-                <button
+              {socialProviders.map((provider) => (
+                <SocialButton
                   key={provider}
-                  type="button"
-                  className="social-btn"
-                  onClick={onClick}
-                >
-                  <SocialIcon provider={provider} />
-                  {provider}
-                </button>
+                  provider={provider}
+                  role="student"
+                  onClick={() => socialSignUp(provider)}
+                  onError={() => setError({ key: "googleIdentityError", values: { provider: "Google" } })}
+                />
               ))}
             </div>
 

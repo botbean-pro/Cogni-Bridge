@@ -210,8 +210,8 @@ h1,h2,h3 { font-family:var(--font-body); font-weight:800; letter-spacing:-.025em
 .create-account-link { padding:0; border:none; background:transparent; color:var(--teal-dark); font-weight:700; cursor:pointer; transition:color 0.2s ease; }
 .create-account-link:hover { color:var(--teal); text-decoration:underline; }
 .auth-the-divider::before,.auth-divider::after { content:""; height:1px; flex:1; background:#e2e8f0; }
-.social-buttons-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
-.social-btn { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:12px 8px; border:1px solid #e2e8f0; border-radius:11px; background:#ffffff; color:#334155; font-size:calc(12px * var(--text-scale, 1)); font-weight:600; cursor:pointer; transition:all 0.2s ease; }
+.social-buttons-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
+.social-btn { display:flex; flex-direction:row; align-items:center; justify-content:center; gap:6px; padding:12px 8px; border:1px solid #e2e8f0; border-radius:11px; background:#ffffff; color:#334155; font-size:calc(12px * var(--text-scale, 1)); font-weight:600; cursor:pointer; transition:all 0.2s ease; }
 .social-btn svg { flex-shrink:0; }
 .social-btn:hover { background:#f8fafc; border-color:#cbd5e1; transform:translateY(-1px); box-shadow:0 4px 12px rgba(0,0,0,.08); }
 .demo-login { display:block; color:#94a3b8; text-align:center; font-size:calc(11px * var(--text-scale, 1)); margin-top:6px; }
@@ -491,14 +491,14 @@ h1,h2,h3 { font-family:var(--font-body); font-weight:800; letter-spacing:-.025em
 
 .create-account-form .social-buttons-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 7px;
   margin-top: 0;
 }
 
 .create-account-form .social-btn {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
   gap: 5px;
@@ -1366,3 +1366,10 @@ html[data-low-sensory="true"] .rest-reminder-backdrop { backdrop-filter:none; }
 .student-notify-break > div { display:grid; gap:3px; }
 .student-notify-break strong { font-variant-numeric:tabular-nums; }
 .student-notify-break small { color:var(--muted); }
+
+/* Google's own sign-in button (googleIdentity.js) fills its grid cell like the other sign-in buttons. */
+.google-identity-cell { display:grid; align-content:center; min-width:0; }
+.google-identity-button:empty { display:none; }
+.google-identity-button { display:flex; justify-content:center; min-height:44px; align-items:center; }
+/* On narrow phones Google's button needs more than half the row, so the two buttons stack. */
+@media (max-width:480px) { .social-buttons-grid, .create-account-form .social-buttons-grid { grid-template-columns:1fr; } }

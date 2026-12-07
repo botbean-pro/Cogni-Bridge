@@ -7,3 +7,5 @@ folder/
 !.env.example
 .vercel
 .env*
+# NCERT PDFs for scripts/ingest-ncert.mjs: large, and NCERT's copyright, so they stay out of the repo.
+ncert/

@@ -9,6 +9,9 @@ export function CursorFollower() {
   useEffect(() => {
     const ring = ringRef.current;
     const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
+    // Some phones (Samsung Internet, "desktop site" mode) report a fine, hovering pointer,
+    // so phone widths and recent touches rule the ring out as well.
+    const phoneWidth = window.matchMedia("(max-width: 640px)");
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const root = document.documentElement;
     let frame = 0;
@@ -17,9 +20,14 @@ export function CursorFollower() {
     let targetX = 0;
     let targetY = 0;
     let visible = false;
+    let lastTouch = 0;
 
     const motionAllowed = () => {
-      if (!finePointer.matches) {
+      if (!finePointer.matches || phoneWidth.matches) {
+        return false;
+      }
+      // Browsers send made-up mouse events right after a tap; a mouse used after that still works.
+      if (Date.now() - lastTouch < 1000) {
         return false;
       }
       if (reducedMotion.matches) {
@@ -75,7 +83,18 @@ export function CursorFollower() {
       }
     };
 
-    const pressDown = () => {
+    const touched = () => {
+      lastTouch = Date.now();
+      if (visible) {
+        hide();
+      }
+    };
+
+    const pressDown = (event) => {
+      if (event.pointerType !== "mouse") {
+        touched();
+        return;
+      }
       ring.dataset.pressed = "true";
     };
 
@@ -83,6 +102,7 @@ export function CursorFollower() {
       ring.dataset.pressed = "false";
     };
 
+    document.addEventListener("touchstart", touched, { passive: true });
     document.addEventListener("pointermove", move, { passive: true });
     document.addEventListener("pointerdown", pressDown, { passive: true });
     document.addEventListener("pointerup", pressUp, { passive: true });
@@ -93,6 +113,7 @@ export function CursorFollower() {
       if (frame) {
         cancelAnimationFrame(frame);
       }
+      document.removeEventListener("touchstart", touched);
       document.removeEventListener("pointermove", move);
       document.removeEventListener("pointerdown", pressDown);
       document.removeEventListener("pointerup", pressUp);

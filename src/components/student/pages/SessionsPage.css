@@ -160,3 +160,8 @@
 .private-student-sessions article small { color:var(--muted); }
 .private-student-sessions article a { display:inline-flex; align-items:center; color:var(--teal-dark); font-weight:800; text-decoration:none; }
 @media (max-width:600px) { .private-student-sessions article { align-items:flex-start; flex-direction:column; } }
+
+/* Motor worksheet warm-up in the session card: open only in the hour before the session. */
+.session-warmup { display:grid; gap:6px; justify-items:start; }
+.session-warmup .attendance-button.is-locked,
+.session-warmup .attendance-button.is-locked:hover { opacity:.6; cursor:not-allowed; background:transparent; color:var(--muted); }

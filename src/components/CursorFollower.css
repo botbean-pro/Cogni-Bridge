@@ -9,5 +9,5 @@
 .cursor-follower[data-pressed="true"][data-state="idle"] { width:16px; height:16px; margin:-8px 0 0 -8px; }
 .cursor-follower[data-pressed="true"][data-state="link"] { width:30px; height:30px; margin:-15px 0 0 -15px; }
 
-@media (hover:none), (pointer:coarse), (prefers-reduced-motion:reduce), print { .cursor-follower { display:none; } }
+@media (hover:none), (pointer:coarse), (max-width:640px), (prefers-reduced-motion:reduce), print { .cursor-follower { display:none; } }
 html:is([data-motion="off"], [data-motion="reduced"], [data-low-sensory="true"]) .cursor-follower { display:none; }
