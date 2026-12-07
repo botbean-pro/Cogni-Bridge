@@ -433,16 +433,23 @@
 .mentor-reward-actions button:disabled { opacity:.55; cursor:not-allowed; }
 .mentor-reward-claimed { color:var(--muted); font-size:calc(13px * var(--text-scale,1)); font-weight:700; }
 
-.mentor-cert-preview { position:fixed; z-index:120; inset:0; display:grid; place-items:center; padding:20px; background:rgba(12,24,26,.55); overflow:auto; }
-.mentor-cert-sheet { position:relative; width:min(560px,100%); padding:34px 30px; border:3px double var(--edge); border-radius:var(--r-m); background:var(--surface); text-align:center; }
-.mentor-cert-close { position:absolute; top:12px; right:12px; display:grid; width:34px; height:34px; place-items:center; border:2px solid var(--edge); border-radius:50%; background:var(--surface); color:var(--text); cursor:pointer; }
-.mentor-cert-eyebrow { margin:0; color:var(--teal); font-weight:800; letter-spacing:.14em; text-transform:uppercase; font-size:calc(12px * var(--text-scale,1)); }
-.mentor-cert-sheet h3 { margin:10px 0 0; font-size:calc(24px * var(--text-scale,1)); }
-.mentor-cert-awarded { margin:18px 0 0; color:var(--muted); font-size:calc(13px * var(--text-scale,1)); }
-.mentor-cert-name { margin:4px 0 0; font-family:var(--font-display); font-size:calc(26px * var(--text-scale,1)); font-weight:800; }
-.mentor-cert-body { margin:16px auto 0; max-width:38ch; color:var(--text); line-height:1.5; }
-.mentor-cert-meta { margin:18px 0 0; color:var(--muted); font-size:calc(13px * var(--text-scale,1)); }
-.mentor-cert-note { margin:20px 0 0; padding-top:14px; border-top:1px solid var(--line); color:var(--muted); font-size:calc(12px * var(--text-scale,1)); }
+.mentor-cert-preview { position:fixed; z-index:120; inset:0; display:grid; place-items:center; padding:20px; background:rgba(12,24,26,.6); overflow:auto; }
+.mentor-cert-sheet { display:grid; gap:14px; width:min(980px,100%); max-height:calc(100dvh - 40px); padding:18px; border:2px solid var(--edge); border-radius:var(--r-m); background:var(--surface); }
+.mentor-cert-sheet.is-letter { width:min(640px,100%); }
+.mentor-cert-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.mentor-cert-bar h3 { margin:0; font-size:calc(18px * var(--text-scale,1)); }
+.mentor-cert-close { display:grid; flex:none; width:34px; height:34px; place-items:center; border:2px solid var(--edge); border-radius:50%; background:var(--surface); color:var(--text); cursor:pointer; }
+/* The PNG is shown whole: it shrinks to the window, never crops or scrolls sideways. */
+.mentor-cert-image { display:grid; min-height:0; place-items:center; overflow:auto; border:1px solid var(--line); border-radius:var(--r-s); background:#e9eeee; }
+.mentor-cert-image img { display:block; max-width:100%; max-height:calc(100dvh - 210px); width:auto; height:auto; box-shadow:0 6px 22px rgba(12,24,26,.18); }
+.mentor-cert-image p { display:flex; align-items:center; gap:8px; margin:0; padding:90px 20px; color:#40585b; font-weight:700; }
+.mentor-cert-image .spin { animation:mentor-cert-spin .9s linear infinite; }
+@keyframes mentor-cert-spin { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion:reduce) { .mentor-cert-image .spin { animation:none; } }
+.mentor-cert-foot { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; }
+.mentor-cert-note { flex:1 1 280px; margin:0; color:var(--muted); font-size:calc(13px * var(--text-scale,1)); line-height:1.45; }
+.mentor-cert-download { display:inline-flex; align-items:center; gap:8px; padding:9px 16px; border:2px solid var(--edge); border-radius:var(--r-btn); background:var(--primary); color:#172629; font-weight:800; text-decoration:none; }
+@media (max-width:640px) { .mentor-cert-preview { padding:10px; } .mentor-cert-sheet { padding:12px; max-height:calc(100dvh - 20px - var(--rail-h, 0px)); } .mentor-cert-image img { max-height:calc(100dvh - 230px - var(--rail-h, 0px)); } }
 .mentor-leaderboard-sample { margin-left:7px; padding:2px 7px; border:1px solid var(--line); border-radius:999px; color:var(--muted); font-size:calc(11px * var(--text-scale,1)); font-weight:700; text-transform:lowercase; }
 
 /* AI ideas under a shared check-in. */

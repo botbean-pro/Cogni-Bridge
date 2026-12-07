@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowDownToLine,
@@ -58,6 +58,7 @@ import {
 } from "../../../mentorRewards";
 import { supabase, supabaseConfigured } from "../../../supabaseClient";
 import { MENTOR_EMAIL } from "../../../constants";
+import { certificateReference, renderCertificatePng } from "../../../mentorCertificate";
 import {
   loadMentorCheckins,
   markMentorNotificationViewed,
@@ -733,14 +734,74 @@ function useMentorEmail() {
   return email;
 }
 
+// The certificate as the PNG it really is: drawn on a canvas from the mentor's own name and numbers.
+// Until the mentor has the reward it carries a "Preview" mark and can't be downloaded.
+function CertificatePreview({ reward, claim, mentorKey, mentorName, earnedPoints, sessionsTaught, onClose, t }) {
+  const [image, setImage] = useState("");
+  const name = mentorName || t("mentor");
+  const issued = claim?.issuedAt ? new Date(claim.issuedAt) : new Date();
+  const date = issued.toLocaleDateString(document.documentElement.lang || "en-IN", { dateStyle: "long" });
+  const title = t(reward.titleKey);
+
+  useEffect(() => {
+    let isCurrent = true;
+    const values = { name, sessions: sessionsTaught, points: earnedPoints };
+    const citations = { appreciation: "mr_citeAppreciation", milestone: "mr_citeMilestone", yearTop: "mr_citeYearTop" };
+    const shared = {
+      title,
+      name,
+      date: t("mr_issuedOn", { date }),
+      reference: t("mr_reference", { ref: certificateReference(reward.id, mentorKey, claim?.issuedAt) }),
+      signer: t("mr_signer"),
+      sealLabel: t("mentor").toUpperCase(),
+      watermark: claim ? "" : t("mr_previewMark").toUpperCase(),
+    };
+    const data = reward.id === "recommendation"
+      ? { ...shared, date, salutation: t("mr_letterSalutation"), closing: t("mr_letterClose"), paragraphs: ["mr_letterP1", "mr_letterP2", "mr_letterP3"].map((key) => t(key, values)) }
+      : { ...shared, awardedTo: t("mr_awardedTo"), citation: t(citations[reward.id] || reward.noteKey, values) };
+    setImage("");
+    renderCertificatePng(reward.id === "recommendation" ? "letter" : "certificate", data)
+      .then((url) => { if (isCurrent) setImage(url); })
+      .catch(() => { if (isCurrent) setImage(""); });
+    return () => { isCurrent = false; };
+  }, [reward.id, Boolean(claim), claim?.issuedAt, name, earnedPoints, sessionsTaught, date, title]);
+
+  useEffect(() => {
+    const closeOnEscape = (event) => { if (event.key === "Escape") onClose(); };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [onClose]);
+
+  const fileName = `cogni-bridge-${reward.id}-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "mentor"}.png`;
+
+  return <div className="mentor-cert-preview" role="dialog" aria-modal="true" aria-label={t("mr_previewTitle")} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <div className={`mentor-cert-sheet${reward.id === "recommendation" ? " is-letter" : ""}`}>
+      <div className="mentor-cert-bar">
+        <h3>{title}</h3>
+        <button type="button" className="mentor-cert-close" onClick={onClose} aria-label={t("close")}><X size={18} /></button>
+      </div>
+      <div className="mentor-cert-image">
+        {image
+          ? <img src={image} alt={`${title}: ${name}`} />
+          : <p role="status"><LoaderCircle className="spin" size={18} aria-hidden="true" /> {t("mr_drawing")}</p>}
+      </div>
+      <div className="mentor-cert-foot">
+        <p className="mentor-cert-note">{t(claim ? "mr_previewYours" : "mr_previewLocked")}</p>
+        {claim && image && <a className="mentor-reward-redeem mentor-cert-download" href={image} download={fileName}><ArrowDownToLine size={16} aria-hidden="true" /> {t("mr_downloadPng")}</a>}
+      </div>
+    </div>
+  </div>;
+}
+
 // Points spent on certificates. Automatic awards arrive on their own once the mentor passes the
-// threshold; manual ones are redeemed here. Making and emailing the certificate is still to come,
-// so a claim is recorded as queued and the panel says so.
-function MentorRewardsPanel({ mentorKey, earnedPoints, email, mentorName, t }) {
+// threshold; manual ones are redeemed here. Emailing the certificate is still to come, so a claim is
+// recorded as queued; the PNG itself can be downloaded from the preview once it's claimed.
+function MentorRewardsPanel({ mentorKey, earnedPoints, sessionsTaught, email, mentorName, t }) {
   const [ledger, setLedger] = useState(() => readMentorRewards(mentorKey));
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [preview, setPreview] = useState(null);
+  const closePreview = useCallback(() => setPreview(null), []);
 
   useEffect(() => {
     const { ledger: next, issued } = settleAutomaticMentorRewards(mentorKey, earnedPoints, email);
@@ -790,18 +851,16 @@ function MentorRewardsPanel({ mentorKey, earnedPoints, email, mentorName, t }) {
         </div>
       </li>;
     })}</ul>
-    {preview && <div className="mentor-cert-preview" role="dialog" aria-modal="true" aria-label={t("mr_previewTitle")}>
-      <div className="mentor-cert-sheet">
-        <button type="button" className="mentor-cert-close" onClick={() => setPreview(null)} aria-label={t("close")}><X size={18} /></button>
-        <p className="mentor-cert-eyebrow">Cogni-Bridge</p>
-        <h3>{t(preview.titleKey)}</h3>
-        <p className="mentor-cert-awarded">{t("mr_awardedTo")}</p>
-        <p className="mentor-cert-name">{mentorName || t("mentor")}</p>
-        <p className="mentor-cert-body">{t(preview.noteKey)}</p>
-        <p className="mentor-cert-meta">{new Date().toLocaleDateString(document.documentElement.lang || "en-IN", { dateStyle: "long" })}</p>
-        <p className="mentor-cert-note">{t("mr_previewNote")}</p>
-      </div>
-    </div>}
+    {preview && <CertificatePreview
+      reward={preview}
+      claim={ledger.claims.find((claim) => claim.rewardId === preview.id)}
+      mentorKey={mentorKey}
+      mentorName={mentorName}
+      earnedPoints={earnedPoints}
+      sessionsTaught={sessionsTaught}
+      onClose={closePreview}
+      t={t}
+    />}
   </section>;
 }
 
@@ -861,6 +920,7 @@ function MentorLeaderboardPage({ mentorId, mentorName, t }) {
     {!loading && <MentorRewardsPanel
       mentorKey={mentorId || MENTOR_EMAIL}
       earnedPoints={Number(mentors.find((mentor) => mentor.mentor_id === currentId)?.points || 0)}
+      sessionsTaught={Number(mentors.find((mentor) => mentor.mentor_id === currentId)?.sessions_taught || 0)}
       email={email}
       mentorName={mentorName}
       t={t}
