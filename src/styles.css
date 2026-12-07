@@ -1374,6 +1374,8 @@ html[data-low-sensory="true"] .rest-reminder-backdrop { backdrop-filter:none; }
 
 /* Google's own sign-in button (googleIdentity.js) fills its grid cell like the other sign-in buttons. */
 .google-identity-cell { display:grid; align-content:center; min-width:0; }
+/* With one sign-in option it takes the whole row instead of half of it. */
+.social-buttons-grid > :only-child { grid-column:1 / -1; }
 .google-identity-button:empty { display:none; }
 .google-identity-button { display:flex; justify-content:center; min-height:44px; align-items:center; }
 /* On narrow phones Google's button needs more than half the row, so the two buttons stack. */

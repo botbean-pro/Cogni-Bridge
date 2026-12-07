@@ -84,7 +84,8 @@ const oauthProviders = {
   Google: { id: "google" },
   Microsoft: { id: "azure", scopes: "email" },
 };
-const socialProviders = Object.keys(oauthProviders);
+// Microsoft is switched off until its Azure app and Supabase provider are set up; add it back here.
+const socialProviders = ["Google"];
 
 // Sign-in leaves the page; App.jsx reads the role on return to enforce it, and the provider to
 // name it if the sign-in fails. sessionStorage keeps both in this tab, like the session itself,
