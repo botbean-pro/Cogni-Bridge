@@ -766,6 +766,10 @@ h1,h2,h3 { font-family:var(--font-body); font-weight:800; letter-spacing:-.025em
 .student-calm-overlay { position:fixed; z-index:100; inset:0; display:grid; place-items:center; overflow-y:auto; padding:24px; background:rgba(15,29,30,.62); }
 .student-calm-dialog { position:relative; width:min(760px,100%); max-height:calc(100vh - 48px); overflow-y:auto; border-radius:18px; background:var(--surface); box-shadow:0 24px 80px rgba(0,0,0,.24); }
 .student-calm-dialog .calm-corner { border:0; box-shadow:none; }
+/* The break opens over the page, so it has to fit the screen: a smaller breathing circle on short screens. */
+.student-calm-dialog .breathing-stage { height:clamp(190px,30vh,300px); }
+.student-calm-dialog .calm-tools { margin-top:14px; }
+.student-calm-dialog .calm-close { margin-top:12px; }
 .student-calm-dismiss { position:absolute; z-index:1; top:15px; right:15px; display:grid; place-items:center; width:36px; height:36px; border:1px solid var(--line); border-radius:50%; background:var(--surface); color:var(--text); cursor:pointer; }
 .student-rail-link > span:not(.avatar-small) { width:0; overflow:hidden; opacity:0; transition:width .2s ease,opacity .15s ease; }
 .student-rail:hover .student-rail-brand,.student-rail:focus-within .student-rail-brand,.student-rail:has(.pinned-open) .student-rail-brand { width:100%; min-height:48px; flex-direction:row; justify-content:flex-start; padding:0 3px; }
@@ -1174,6 +1178,7 @@ h1,h2,h3 { font-family:var(--font-body); font-weight:800; letter-spacing:-.025em
   .toast { bottom:calc(var(--rail-h) + 6px); }
   .student-calm-overlay { padding:12px; }
   .student-calm-dialog { max-height:calc(100vh - 24px); }
+  .student-calm-dialog .breathing-stage { height:clamp(170px,25vh,260px); }
   /* Text links and small icon buttons get a finger-sized hit area (they were 17-29px tall). */
   .learning-path-link,.create-account-link,.back-link,.detail-action a,.mentor-session-card a,.private-student-sessions a,.parent-link { display:inline-flex; align-items:center; min-height:44px; }
   .password-toggle { display:grid; min-width:44px; min-height:44px; place-items:center; right:2px; }

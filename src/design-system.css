@@ -89,9 +89,12 @@ body {
     radial-gradient(circle at 8% 70%, rgba(8, 179, 167, .06), transparent 26rem);
 }
 
+/* "backwards", not "both": a translate left on after the entrance would make this wrapper the
+   containing block for position:fixed children, so overlays inside a page would cover the whole
+   page's height instead of the screen and open far below where the student is looking. */
 .route-transition {
   min-height: inherit;
-  animation: routeEnter 360ms cubic-bezier(.2, .72, .24, 1) both;
+  animation: routeEnter 360ms cubic-bezier(.2, .72, .24, 1) backwards;
 }
 
 @keyframes routeEnter {

@@ -169,7 +169,14 @@ export function SensoryTrackerPage({ studentId, demoMode = false, t }) {
     if (!showCalmCorner) return undefined;
     const closeOnEscape = (event) => { if (event.key === "Escape") setShowCalmCorner(false); };
     document.addEventListener("keydown", closeOnEscape);
-    return () => document.removeEventListener("keydown", closeOnEscape);
+    // The page behind the break stays put while it's open.
+    const root = document.documentElement;
+    const previousOverflow = root.style.overflow;
+    root.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", closeOnEscape);
+      root.style.overflow = previousOverflow;
+    };
   }, [showCalmCorner]);
 
   const refresh = async () => {

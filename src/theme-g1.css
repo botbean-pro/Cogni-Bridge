@@ -733,12 +733,12 @@ button.wa-chat-row:not(#_), button.wa-chat-row:not(#_):hover, button.wa-chat-row
 
 /* ---------- Journal (Mood Check-in): same page width and gutters as the other pages, one padding for every card ---------- */
 .sensory-page:not(#_) { max-width:1280px; margin:auto; }
-.sensory-card:not(#_), .break-banner:not(#_) { padding:24px 28px; }
+.sensory-card:not(#_), .break-banner:not(#_), .sensory-page > .sensory-session-panel:not(#_) { padding:24px 28px; }
 .sensory-demo-banner:not(#_) { padding:16px 28px; align-items:center; }
 .session-settings summary:not(#_) { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:48px; padding:0 22px; }
 .sensory-demo-banner > svg { flex:none; }
 @media (max-width:640px) {
-  .sensory-card:not(#_), .break-banner:not(#_) { padding:20px 18px; }
+  .sensory-card:not(#_), .break-banner:not(#_), .sensory-page > .sensory-session-panel:not(#_) { padding:20px 18px; }
   .sensory-demo-banner:not(#_) { padding:14px 18px; }
   .session-settings summary:not(#_) { padding:0 16px; }
 }

@@ -22,7 +22,7 @@
 .breathing-copy { flex:1; }
 .breathing-copy h3,.calm-videos h3 { margin:0 0 5px; color:var(--text); font-size: calc((15px) * var(--text-scale, 1)); }
 .breathing-copy p { margin:0; color:var(--muted); font-size: calc((13px) * var(--text-scale, 1)); }
-.calm-videos { display:grid; gap:8px; }
+.calm-videos { display:grid; gap:8px; align-content:start; }
 .calm-videos a { display:flex; justify-content:space-between; gap:10px; align-items:center; padding:9px 10px; border-radius:9px; background:var(--surface); color:var(--teal); text-decoration:none; }
 .calm-videos a:hover { outline:1px solid var(--teal); }
 .calm-videos a span:first-child { display:grid; gap:3px; }
