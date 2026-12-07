@@ -11,7 +11,6 @@ export const studentTabPaths = {
   leaderboard: "/cogni-board",
   sensory: "/journal",
   mindful: "/mindful-corner",
-  worksheets: "/worksheets",
   relax: "/quiet-space",
   careers: "/careers",
   premium: "/premium-flow",

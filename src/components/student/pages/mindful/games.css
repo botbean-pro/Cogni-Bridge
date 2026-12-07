@@ -161,13 +161,11 @@
 /* Deep Dive: the ladder runs downwards, deepest zone at the bottom. */
 .mc-dive { display:grid; gap:18px; grid-template-columns:minmax(0,230px) minmax(0,1fr); align-items:start; }
 .mc-dive-ladder { display:grid; gap:3px; margin:0; padding:0; list-style:none; }
-.mc-dive-rung { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:8px; padding:7px 10px; border:1px solid var(--mc-line); border-radius:8px!important; background:var(--mc-surface); font-size:calc(13px * var(--text-scale,1)); }
+.mc-dive-rung { display:grid; grid-template-columns:auto 1fr auto auto; align-items:center; gap:8px; padding:7px 10px; border:1px solid var(--mc-line); border-radius:8px!important; background:var(--mc-surface); font-size:calc(13px * var(--text-scale,1)); }
 .mc-dive-rung.is-passed { background:#dbeaf7; color:#1d4f78; }
 .mc-dive-rung.is-here { border-width:3px; border-color:var(--mc-accent); font-weight:800; }
-.mc-dive-rung.is-safe { border-left:4px solid #3f8f6a; }
 .mc-dive-zone { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .mc-dive-depth { color:var(--mc-muted); font-variant-numeric:tabular-nums; }
-.mc-dive-safe { grid-column:1/-1; color:#3f8f6a; font-size:calc(11px * var(--text-scale,1)); font-weight:700; }
 .mc-dive-panel { display:grid; gap:12px; padding:16px; border:2px solid var(--mc-line); border-radius:var(--r-m,16px); background:var(--mc-surface); }
 .mc-dive-now { display:flex; align-items:center; gap:8px; margin:0; color:var(--mc-accent); font-weight:700; }
 .mc-dive-question { margin:0; font-size:calc(17px * var(--text-scale,1)); font-weight:700; }
@@ -177,4 +175,18 @@
 .mc-dive-options button.wrong { border-color:#b4525c; background:#f7d6d8; color:#5c2429; }
 .mc-dive-feedback { margin:0; font-weight:700; }
 .mc-dive-hint { display:flex; align-items:center; gap:6px; margin:0; color:var(--mc-muted); font-size:calc(12px * var(--text-scale,1)); }
+/* Deeper tiers are marked down the ladder; each rung shows what reaching it pays. */
+.mc-dive-rung.tier-medium { border-left:4px solid #3f7fb4; }
+.mc-dive-rung.tier-hard { border-left:4px solid #1d3f6e; }
+.mc-dive-pay { color:#1d4f78; font-size:calc(11px * var(--text-scale,1)); font-weight:800; font-variant-numeric:tabular-nums; }
+.mc-dive-status { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; }
+.mc-dive-air { display:inline-flex; gap:3px; font-size:calc(18px * var(--text-scale,1)); }
+.mc-dive-air .empty { opacity:.2; filter:grayscale(1); }
+.mc-dive-timer { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:8px; color:var(--mc-muted); font-weight:700; }
+.mc-dive-timer-bar { height:8px; overflow:hidden; border-radius:999px!important; background:var(--mc-line); }
+.mc-dive-timer-bar > span { display:block; height:100%; background:#3f7fb4; transition:width .2s linear; }
+.mc-dive-timer.is-low { color:#b4525c; }
+.mc-dive-timer.is-low .mc-dive-timer-bar > span { background:#b4525c; }
+.mc-dive-timer-text { min-width:3.5ch; text-align:right; font-variant-numeric:tabular-nums; }
+.reduced-motion .mc-dive-timer-bar > span { transition:none; }
 @media (max-width:720px) { .mc-dive { grid-template-columns:1fr; } }

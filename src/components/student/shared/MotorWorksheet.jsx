@@ -1,14 +1,11 @@
-import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Printer } from "lucide-react";
-import { studentTabPaths } from "../../../routes";
-import "./MotorWorksheetsPage.css";
+import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { Printer } from "lucide-react";
+import "./MotorWorksheet.css";
 
-// Printable fine-motor worksheets, for the five minutes before or after a session.
-//
-// The sheets are drawn as SVG so they print crisply at any size, and the one the handwriting check
-// suggests is listed first: compact writing gets spacing work, open writing gets size control, and
-// everything else gets the general pencil-control sheets. Nothing here is marked or stored.
+// Printable fine-motor worksheets: each session has its own sheet, printed from the session page
+// before class and done during it. The sheets are drawn as SVG so they print crisply at any size.
+// Nothing here is marked or stored.
 
 const guideLine = (y, width) => <g key={y}>
   <line x1="30" y1={y} x2={width - 30} y2={y} stroke="#9fb3b1" strokeWidth="1" />
@@ -24,6 +21,7 @@ const Sheet = ({ children, width = 720, height = 300 }) => <svg
 >{children}</svg>;
 
 // Each worksheet: an id, which handwriting type it helps most, and the drawing itself.
+// Add a sheet here (with its ws_*Title / ws_*Note strings) and sessions spread over it automatically.
 const worksheets = [
   {
     id: "waves",
@@ -130,58 +128,45 @@ const worksheets = [
   },
 ];
 
-export function MotorWorksheetsPage({ handwritingType = "", t = (key) => key }) {
-  // The stored spacing reading ("Open spacing" / "Balanced spacing" / "Compact spacing"), which
-  // App already has on the student profile.
-  const spacing = handwritingType || "";
-  const [only, setOnly] = useState("");
-  const navigate = useNavigate();
+// A session always gets the same sheet, and neighbouring sessions usually get different ones.
+export const worksheetForSession = (sessionId) => {
+  let hash = 0;
+  for (const character of String(sessionId ?? "")) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
+  return worksheets[hash % worksheets.length];
+};
 
-  // The sheet matching the handwriting check first, then the rest.
-  const ordered = [...worksheets].sort((left, right) =>
-    Number(right.helps === spacing) - Number(left.helps === spacing));
-  const shown = only ? ordered.filter((sheet) => sheet.id === only) : ordered;
+// The button above a session's Register button. Printing renders just this session's sheet into
+// a print-only layer on <body> (MotorWorksheet.css hides everything else on paper), then removes it.
+export function PrintWorksheetButton({ session, sessionTitle, sessionWhen, t = (key) => key }) {
+  const sheet = worksheetForSession(session?.id);
+  const [printing, setPrinting] = useState(false);
 
-  // There's no rail tab for this page (it opens from a session), so it leads back the way it came.
-  const goBack = () => (window.history.length > 1 ? navigate(-1) : navigate(studentTabPaths.sessions));
+  useEffect(() => {
+    if (!printing) return undefined;
+    document.body.classList.add("printing-worksheet");
+    const finish = () => setPrinting(false);
+    window.addEventListener("afterprint", finish);
+    // Let the sheet render before the print dialog takes a snapshot of the page.
+    const timer = window.setTimeout(() => window.print(), 60);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("afterprint", finish);
+      document.body.classList.remove("printing-worksheet");
+    };
+  }, [printing]);
 
-  // `content` gives the page the same padding as every other student page.
-  return <section className="content"><div className="worksheets-page">
-    <button type="button" className="back-link worksheets-back" onClick={goBack}><ArrowLeft size={17} /> {t("backToSessions")}</button>
-    <div className="worksheets-head">
-      <div>
-        <p className="eyebrow">{t("ws_eyebrow")}</p>
-        <h1>{t("ws_title")}</h1>
-        <p>{t("ws_intro")}</p>
-        {spacing
-          ? <p className="worksheets-suggested">{t("ws_suggested", { spacing })}</p>
-          : <p className="worksheets-suggested">{t("ws_noCheck")}</p>}
-      </div>
-      <button type="button" className="primary-btn worksheets-print" onClick={() => window.print()}>
-        <Printer size={17} /> {t("ws_print")}
-      </button>
-    </div>
-
-    <div className="worksheets-filters" role="group" aria-label={t("ws_choose")}>
-      <button type="button" className={only ? "" : "active"} aria-pressed={!only} onClick={() => setOnly("")}>{t("ws_all")}</button>
-      {ordered.map((sheet) => <button
-        key={sheet.id}
-        type="button"
-        className={only === sheet.id ? "active" : ""}
-        aria-pressed={only === sheet.id}
-        onClick={() => setOnly(sheet.id)}
-      >{t(sheet.titleKey)}</button>)}
-    </div>
-
-    {shown.map((sheet) => <section className="worksheet-card" key={sheet.id}>
-      <header>
-        <h2>{t(sheet.titleKey)}{sheet.helps === spacing && <span className="worksheet-tag">{t("ws_forYou")}</span>}</h2>
-        <p>{t(sheet.noteKey)}</p>
-      </header>
+  return <div className="worksheet-print-action">
+    <button type="button" className="secondary-btn worksheet-print-button" onClick={() => setPrinting(true)} disabled={printing}>
+      <Printer size={16} /> {t("ws_printForClass")}
+    </button>
+    <small>{t("ws_printHint", { sheet: t(sheet.titleKey) })}</small>
+    {printing && createPortal(<div className="worksheet-print-layer">
+      <p className="worksheet-print-session">{sessionTitle}{sessionWhen ? ` · ${sessionWhen}` : ""}</p>
+      <h1>{t(sheet.titleKey)}</h1>
+      <p>{t(sheet.noteKey)}</p>
       {sheet.render()}
-      <p className="worksheet-foot">{t("ws_fiveMinutes")}</p>
-    </section>)}
-
-    <p className="worksheets-note">{t("ws_note")}</p>
-  </div></section>;
+      <p className="worksheet-print-foot">{t("ws_fiveMinutes")}</p>
+      <p className="worksheet-print-foot">{t("ws_note")}</p>
+    </div>, document.body)}
+  </div>;
 }

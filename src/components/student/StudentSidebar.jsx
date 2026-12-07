@@ -18,7 +18,6 @@ const navigationLabels = {
   careers: "careerOptions",
   premium: "premiumFlow",
   relax: "quietSpaceTitle",
-  worksheets: "ws_title",
 };
 
 export const railLabel = (t, tab) => t(tab === "mindful" ? "mcTitle" : navigationLabels[tab] || tab);
@@ -32,7 +31,6 @@ export const studentRailItems = (signedIn, sensoryTrackerEnabled) => (signedIn
     [Crown, "premium"],
     [Compass, "careers"],
     [Sparkles, "mindful"], [Headphones, "relax"],
-    // Motor worksheets have no tab: they open from a session page in the hour before it starts.
     ...(sensoryTrackerEnabled ? [[Heart, "sensory"]] : []),
     ...navigation.filter(([, , tab]) => tab === "leaderboard").map(([Icon, , tab]) => [Icon, tab]),
   ]

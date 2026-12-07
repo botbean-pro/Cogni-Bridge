@@ -1,0 +1,19 @@
+/* The "Print this class's worksheet" button on a session, and the sheet it prints. */
+.worksheet-print-action { display: grid; gap: 6px; justify-items: start; }
+.worksheet-print-button { display: inline-flex; align-items: center; gap: 8px; }
+.worksheet-print-action small { color: var(--muted); font-size: calc(12px * var(--text-scale, 1)); line-height: 1.45; }
+
+/* The sheet only exists while printing, and never shows on screen. */
+.worksheet-print-layer { display: none; }
+.worksheet-sheet { display: block; width: 100%; height: auto; margin: 16px 0 0; background: #fff; }
+
+@media print {
+  /* Only the sheet goes on paper: the app (#root) and anything else on <body> is hidden. */
+  body.printing-worksheet > *:not(.worksheet-print-layer) { display: none !important; }
+  body.printing-worksheet { background: #fff !important; }
+  body.printing-worksheet .worksheet-print-layer { display: block; padding: 0; color: #111; background: #fff; font-family: inherit; }
+  .worksheet-print-layer h1 { margin: 6px 0 0; font-size: 22pt; }
+  .worksheet-print-layer p { margin: 8px 0 0; line-height: 1.45; }
+  .worksheet-print-session { color: #444; font-size: 10pt; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+  .worksheet-print-foot { color: #444; font-size: 10pt; }
+}

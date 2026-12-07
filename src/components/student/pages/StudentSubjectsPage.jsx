@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { BookOpen, Check } from "lucide-react";
-import { getSessionSubjectLabel, subjects } from "../../../constants";
+import { getSessionSubjectLabel, studentSubjects } from "../../../constants";
 import "./StudentSubjectsPage.css";
 
 export function StudentSubjectsPage({ selectedSubjects = [], onContinue, t }) {
@@ -28,7 +28,7 @@ export function StudentSubjectsPage({ selectedSubjects = [], onContinue, t }) {
         <h1 id="student-subject-setup-title">{t("chooseStudySubjects")}</h1>
         <p className="student-subject-setup-copy">{t("chooseStudySubjectsCopy")}</p>
         <div className="student-subject-options">
-          {subjects.map((subject) => {
+          {studentSubjects.map((subject) => {
             const selected = selection.includes(subject);
             return <button
               type="button"

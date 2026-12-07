@@ -1,59 +1,12 @@
 ﻿import React from "react";
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { ArrowDownToLine, ArrowLeft, CalendarDays, CheckCircle2, ChevronRight, Clock3, Eye, FileText, Lock, PenLine } from "lucide-react";
+import { useState } from "react";
+import { ArrowDownToLine, ArrowLeft, CalendarDays, CheckCircle2, ChevronRight, Clock3, Eye, FileText } from "lucide-react";
 import { classNames, formatSession, getSessionSubjectLabel, getSessionTitle, subjects } from "../../../constants";
 import { downloadNote, getNotePreviewUrl } from "../../../mentorContent";
 import { isSessionComplete } from "../../../studentActivity";
-import { studentTabPaths } from "../../../routes";
 import { StudentStats } from "../shared/StudentStats";
+import { PrintWorksheetButton } from "../shared/MotorWorksheet";
 import "./SessionsPage.css";
-
-const WARMUP_MINUTES = 60;
-
-// The motor worksheet warm-up is open only in the hour before a session starts.
-// Returns "open", "before" (with the time it opens) or "after"; null when the session has no usable time.
-const warmupWindow = (session, now) => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(session?.date || "") || !/^\d{2}:\d{2}$/.test(session?.time || "")) return null;
-  const start = new Date(`${session?.date}T${session?.time}:00`);
-  if (!Number.isFinite(start.getTime())) return null;
-  const opens = new Date(start.getTime() - WARMUP_MINUTES * 60 * 1000);
-  const opensAt = `${String(opens.getHours()).padStart(2, "0")}:${String(opens.getMinutes()).padStart(2, "0")}`;
-  if (now < opens) return { state: "before", opensAt };
-  return { state: now < start ? "open" : "after", opensAt };
-};
-
-function SessionWarmup({ session, t }) {
-  const navigate = useNavigate();
-  const [now, setNow] = useState(() => new Date());
-  // Re-checked every 20 seconds so the button unlocks (and locks again) without a reload.
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 20000);
-    return () => window.clearInterval(timer);
-  }, []);
-  const warmup = warmupWindow(session, now);
-  if (!warmup) return null;
-  const open = warmup.state === "open";
-  const hint = open ? t("ws_sessionOpen")
-    : warmup.state === "before" ? t("ws_sessionLocked", { time: warmup.opensAt })
-      : t("ws_sessionClosed");
-
-  // A card above the session: locked (dimmed, no button) until the hour before it starts.
-  return (
-    <section className={classNames("session-warmup", open ? "is-open" : "is-locked")} aria-live="polite">
-      <span className="session-warmup-icon" aria-hidden="true">{open ? <PenLine size={20} /> : <Lock size={20} />}</span>
-      <div className="session-warmup-copy">
-        <strong>{t("ws_sessionButton")}</strong>
-        <small>{hint}</small>
-      </div>
-      {open && (
-        <button type="button" className="primary-btn" onClick={() => navigate(studentTabPaths.worksheets)}>
-          <PenLine size={16} /> {t("ws_title")}
-        </button>
-      )}
-    </section>
-  );
-}
 
 function SessionDetail({ session, signedIn, registered, attended, onBack, onSignIn, onRegister, onMarkAttended, t }) {
   const canMarkAttended = signedIn && registered && isSessionComplete(session) && !attended;
@@ -64,7 +17,6 @@ function SessionDetail({ session, signedIn, registered, attended, onBack, onSign
   return (
     <div className="session-detail">
       <button className="back-link" onClick={onBack}><ArrowLeft size={17} /> {t("backToSessions")}</button>
-      {signedIn && <SessionWarmup session={session} t={t} />}
       <div className="detail-header">
         <div>
           <span className="subject-pill">{getSessionSubjectLabel(session.subject, t)}</span>
@@ -82,6 +34,8 @@ function SessionDetail({ session, signedIn, registered, attended, onBack, onSign
         <div className="detail-action">
           <strong>{t("readyToLearn")}</strong>
           <span>{session.attendees} {t("learnersSignedUp")}</span>
+          {/* Each class has its own motor-skills sheet: printed beforehand, done during the session. */}
+          {signedIn && <PrintWorksheetButton session={session} sessionTitle={title} sessionWhen={formatSession(session)} t={t} />}
           <button
             className={classNames("primary-btn", registered && "registered-button")}
             onClick={signedIn ? () => onRegister(session.id) : onSignIn}

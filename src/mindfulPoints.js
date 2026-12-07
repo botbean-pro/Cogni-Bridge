@@ -59,17 +59,23 @@ export const readMindfulBoard = (studentId) => {
   }
 };
 
-export const recordMindfulActivity = (studentId, activity, completed) => {
+// `earned` is an optional amount for games that pay by how far the student got (Deep Dive pays by
+// depth). Each activity still pays once a day: a better result later that day adds only the
+// difference, so the day's best counts and replaying the same depth earns nothing more.
+export const recordMindfulActivity = (studentId, activity, completed, earned) => {
   const board = readMindfulBoard(studentId);
   const activitiesPlayed = board.activitiesPlayed + 1;
   const today = dateKey();
-  const earnedToday = board.entries.some((entry) => entry.activity === activity && entry.date === today);
-  if (earnedToday) {
+  const todays = board.entries.filter((entry) => entry.activity === activity && entry.date === today);
+  const earnedToday = todays.length > 0;
+  const custom = Number.isSafeInteger(earned) && earned > 0;
+  const paidToday = todays.reduce((sum, entry) => sum + entry.points, 0);
+  if (earnedToday && !(custom && completed && earned > paidToday)) {
     const note = `You already earned today’s points for ${activity}. Play again just for fun!`;
     try { localStorage.setItem(storageKey(studentId), JSON.stringify({ entries: board.entries, activitiesPlayed })); } catch { /* Keep this activity usable when storage is unavailable. */ }
     return { points: board.points, entries: board.entries, activitiesPlayed, level: board.level, entry: { id: `repeat:${Date.now()}`, activity, completed, points: 0, note, date: today } };
   }
-  const points = completed ? 5 : 2;
+  const points = custom && completed ? earned - paidToday : completed ? 5 : 2;
   const note = completed
     ? `Finished ${activity}. Nice exploring! +${points} CogniPoints.`
     : `Took a turn with ${activity}. You can come back any time. +${points} CogniPoints.`;

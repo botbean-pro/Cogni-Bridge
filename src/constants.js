@@ -21,6 +21,8 @@ export const demoStudents = [
   { name: "Vibhor", email: "vibhor@cognibridge.com", password: "password123", role: "Student" },
 ];
 export const subjects = ["Maths", "Science", "English", "SST", "Hindi", "Languages", "Computer Science", "Artificial Intelligence", "Art"];
+// What a student can pick in "Choose your subjects" (sign-up and Settings). Mentors can still run Languages sessions.
+export const studentSubjects = subjects.filter((subject) => subject !== "Languages");
 export const sessionSubjectTranslations = {
   Maths: "subjectMaths",
   Science: "subjectScience",

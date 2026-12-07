@@ -10,8 +10,6 @@ import { mindfulActivityPath, normalizePath, studentTabPaths } from '../../../ro
 import { activities, activityById, activityByPath, categoryKeys, categoryOrder } from './mindful/activities';
 import { GamesBreak, GamesPlayTimer, gamesNotices } from './mindful/GamesBreak';
 import { usePhoneWidth } from './mindful/usePhoneWidth';
-import { stopSpeaking } from '../flow/readAloud';
-import { speakQuietInstructions } from './quietCornerVoice';
 import { BreathingBuddy } from './mindful/BreathingBuddy';
 import { DeepDive } from './mindful/DeepDive';
 import { FlowPipes } from './mindful/FlowPipes';
@@ -39,7 +37,7 @@ const games = {
   breathing: BreathingBuddy,
   garden: SensoryGarden,
 };
-const initialSettings = { text: 'Standard', motion: true, theme: 'Calm', instructions: 'Text' };
+const initialSettings = { text: 'Standard', motion: true, theme: 'Calm' };
 const readSettings = () => { try { const saved = JSON.parse(localStorage.getItem('mindful-corner-settings') || '{}'); return { ...initialSettings, motion: typeof saved.motion === 'boolean' ? saved.motion : !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, ...saved }; } catch { return initialSettings; } };
 
 export function MindfulCorner({ studentId = '', accountId = null, signedIn = false, onSignIn, onClose, onAward, t = (key) => key }) {
@@ -93,8 +91,9 @@ export function MindfulCorner({ studentId = '', accountId = null, signedIn = fal
     if (!accountId) return;
     saveMindfulProgress(accountId, readMindfulBoard(studentId)).catch(() => { /* Retried on the next visit. */ });
   };
-  const awardActivity = (activityId, completed) => {
-    const result = recordMindfulActivity(studentId, activityById(activityId)?.title || 'Mindful Corner', completed);
+  // `points` lets a game pay by how far the student got (Deep Dive pays by depth); the rest use the fixed amount.
+  const awardActivity = (activityId, completed, points) => {
+    const result = recordMindfulActivity(studentId, activityById(activityId)?.title || 'Mindful Corner', completed, points);
     const note = { entry: result.entry, level: result.level > board.level ? result.level : null };
     setBoard({ points: result.points, entries: result.entries, activitiesPlayed: result.activitiesPlayed, level: result.level });
     setLastNote(note);
@@ -118,7 +117,7 @@ export function MindfulCorner({ studentId = '', accountId = null, signedIn = fal
       </span>
       <button className="mc-settings-button" type="button" aria-expanded={settingsOpen} onClick={() => setSettingsOpen((v) => !v)}><Settings2 size={18}/> {t('mcAccessSettings')}</button>
     </header>
-    {settingsOpen && <section className="mc-settings" aria-label={t('mcAccessibilitySettings')}><div className="mc-settings-head"><h2>{t('mcMakeSpaceYours')}</h2><button type="button" onClick={() => setSettingsOpen(false)} aria-label={t('close')}><X size={18}/></button></div><label>{t('mcTextSize')}<select value={settings.text} onChange={(e) => update('text', e.target.value)}><option value="Standard">{t('mcStandard')}</option><option value="Large">{t('mcLarge')}</option><option value="Extra Large">{t('mcExtraLarge')}</option></select></label><label>{t('mcAnimation')}<select value={settings.motion ? 'On' : 'Reduced / off'} onChange={(e) => update('motion', e.target.value === 'On')}><option value="On">{t('mcOn')}</option><option value="Reduced / off">{t('mcReducedOff')}</option></select></label><label>{t('mcVisualTheme')}<select value={settings.theme} onChange={(e) => update('theme', e.target.value)}><option value="Calm">{t('mcCalm')}</option><option value="High Contrast">{t('mcHighContrast')}</option><option value="Colorful">{t('mcColorful')}</option></select></label><label>{t('mcInstructions')}<select value={settings.instructions} onChange={(e) => update('instructions', e.target.value)}><option value="Text">{t('mcText')}</option><option value="Optional Audio">{t('mcOptionalAudio')}</option><option value="Both">{t('mcBoth')}</option></select></label><p>{t('mcAudioPrivacy')}</p></section>}
+    {settingsOpen && <section className="mc-settings" aria-label={t('mcAccessibilitySettings')}><div className="mc-settings-head"><h2>{t('mcMakeSpaceYours')}</h2><button type="button" onClick={() => setSettingsOpen(false)} aria-label={t('close')}><X size={18}/></button></div><label>{t('mcTextSize')}<select value={settings.text} onChange={(e) => update('text', e.target.value)}><option value="Standard">{t('mcStandard')}</option><option value="Large">{t('mcLarge')}</option><option value="Extra Large">{t('mcExtraLarge')}</option></select></label><label>{t('mcAnimation')}<select value={settings.motion ? 'On' : 'Reduced / off'} onChange={(e) => update('motion', e.target.value === 'On')}><option value="On">{t('mcOn')}</option><option value="Reduced / off">{t('mcReducedOff')}</option></select></label><label>{t('mcVisualTheme')}<select value={settings.theme} onChange={(e) => update('theme', e.target.value)}><option value="Calm">{t('mcCalm')}</option><option value="High Contrast">{t('mcHighContrast')}</option><option value="Colorful">{t('mcColorful')}</option></select></label></section>}
     {!signedIn ? <section className="mc-intro mc-signin-gate">
       <h1>{t('mcSignInRequiredTitle')}</h1>
       <p>{t('mcSignInRequiredDescription')}</p>
@@ -154,10 +153,10 @@ function GameScreen({ activity, settings, phone, shellClass, t, onAward, onExit 
   const note = t(activity.noteKey);
   const fullScreen = activity.fullScreen && !phone;
 
-  const finishActivity = (completed) => {
+  const finishActivity = (completed, points) => {
     if (resultSaved.current) return;
     resultSaved.current = true;
-    setStatus(onAward(activity.id, completed));
+    setStatus(onAward(activity.id, completed, points));
   };
   const exitActivity = () => { if (!resultSaved.current) finishActivity(false); onExit(); };
   const resetStatus = () => { resultSaved.current = false; setStatus(''); };
@@ -169,29 +168,9 @@ function GameScreen({ activity, settings, phone, shellClass, t, onAward, onExit 
     return () => { document.body.style.overflow = previous; };
   }, [fullScreen]);
 
-  const speakInstructions = () => {
-    const pageLanguage = (document.documentElement.lang || 'en-IN').toLowerCase();
-    stopSpeaking();
-    if (!window.speechSynthesis && !window.Audio) { setStatus(t('Audio instructions are not available in this browser. You can read the text instructions.')); return; }
-    speakQuietInstructions(`${title}. ${note}`, pageLanguage);
-  };
-
-  // What the Instructions setting actually changes:
-  //   Text            — the written note only.
-  //   Optional Audio  — no written note; the button reads it out when asked.
-  //   Both            — the note, and it is read out once as the activity opens.
-  const showWrittenNote = settings.instructions !== 'Optional Audio';
-  const offerAudio = settings.instructions !== 'Text';
-  const speakOnOpen = settings.instructions === 'Both';
-  useEffect(() => {
-    if (!speakOnOpen || fullScreen) return undefined;
-    const timer = window.setTimeout(speakInstructions, 400);
-    return () => { window.clearTimeout(timer); stopSpeaking(); };
-  }, [speakOnOpen, fullScreen, activity.id]);
-
   if (fullScreen) {
     return createPortal(<div className={`${shellClass} mc-full-layer`}>
-      <section className="mc-game mc-game-full"><Game settings={settings} t={t} onComplete={() => finishActivity(true)} onStatus={resetStatus} onExit={exitActivity} /></section>
+      <section className="mc-game mc-game-full"><Game settings={settings} t={t} onComplete={(points) => finishActivity(true, points)} onStatus={resetStatus} onExit={exitActivity} /></section>
     </div>, document.body);
   }
 
@@ -200,12 +179,11 @@ function GameScreen({ activity, settings, phone, shellClass, t, onAward, onExit 
       <div>
         <p className="mc-game-group">{t(categoryKeys[activity.group])}</p>
         <h1>{title}</h1>
-        {showWrittenNote && <p>{note}</p>}
-        {offerAudio && <button type="button" onClick={speakInstructions}>{t('Hear instructions')}</button>}
+        <p>{note}</p>
       </div>
       <button type="button" className="mc-exit" onClick={exitActivity}><ArrowLeft size={17}/> {t('Exit activity')}</button>
     </div>
-    <div className="mc-play-area"><Game settings={settings} t={t} onComplete={() => finishActivity(true)} onStatus={resetStatus} onExit={exitActivity} /></div>
+    <div className="mc-play-area"><Game settings={settings} t={t} onComplete={(points) => finishActivity(true, points)} onStatus={resetStatus} onExit={exitActivity} /></div>
     <footer className="mc-game-footer">
       <span aria-live="polite">{status}</span>
       <button type="button" onClick={exitActivity}>{t('Back to Activities')}</button>

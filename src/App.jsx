@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, X } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { classNames, demoStudents, getSessionTitle, initialSessions, readStudents, subjects } from "./constants";
+import { classNames, demoStudents, getSessionTitle, initialSessions, readStudents, studentSubjects } from "./constants";
 import { AccessibilityPanel, AuthModal, CreateAccountPage } from "./components/AccessAndAuth";
 import { StudentProfileFlow } from "./components/StudentProfileFlow";
 import { HomePage, AboutPage, SessionsPage, StudyPage, FlowPage, MessagesPage } from "./components/LearningPages";
@@ -32,7 +32,6 @@ import { MindfulCorner } from "./components/student/pages/MindfulCorner";
 import { RelaxationRoom } from "./components/RelaxationRoom";
 import { QuietPlayer } from "./components/student/QuietPlayer";
 import { ParentConnectPrompt, parentPromptAnswered } from "./components/student/ParentConnectPrompt";
-import { MotorWorksheetsPage } from "./components/student/pages/MotorWorksheetsPage";
 import { useImmersiveEffects } from "./immersiveEffects";
 import { ErrorBoundary } from "./components/shared/ErrorBoundary";
 import { loadStudentCheckins } from "./studentSensory";
@@ -56,7 +55,7 @@ const readPreferredSubjects = (email) => {
   if (!email) return [];
   try {
     const saved = JSON.parse(localStorage.getItem(`cognibridge_subjects_${email.toLowerCase()}`) || "[]");
-    return Array.isArray(saved) ? saved.filter((subject) => subjects.includes(subject)) : [];
+    return Array.isArray(saved) ? saved.filter((subject) => studentSubjects.includes(subject)) : [];
   } catch {
     return [];
   }
@@ -285,7 +284,7 @@ const App = () => {
   }, [activeTab, sensoryTrackerEnabled, authUserId, studentEmail]);
 
   const savePreferredSubjects = async (selection) => {
-    const selected = subjects.filter((subject) => selection.includes(subject));
+    const selected = studentSubjects.filter((subject) => selection.includes(subject));
     if (!selected.length) return false;
     if (supabaseConfigured) {
       if (!authUserId) {
@@ -574,7 +573,7 @@ const App = () => {
     if (!authSettled || mentorOpen || parentOpen) return;
     const path = normalizePath(location.pathname);
     const isAccountFlow = path === accountPaths.createAccount || path === accountPaths.profileSetup;
-    const studentOnly = !signedIn && ["study", "settings", "messages", "worksheets"].includes(activeTab);
+    const studentOnly = !signedIn && ["study", "settings", "messages"].includes(activeTab);
     const gated = studentOnly || (activeTab === "sensory" && !sensoryTrackerEnabled) || (activeTab === "careers" && !(signedIn && isGrade12));
     const unknown = !route.tab && !isAccountFlow && path !== "/";
     if (gated || unknown) navigate("/", { replace: true });
@@ -766,11 +765,15 @@ const App = () => {
   // The Quiet space player lives outside the page content, so leaving the Quiet space tab doesn't
   // stop the music. It renders nothing until a student starts something.
   const quietPlayer = <QuietPlayer t={t} />;
-  // Connecting a parent is the first thing a signed-in student is asked, once. It needs a real
+  // Connecting a parent is asked once, right after a student's account is created: only for an
+  // account made in the last hour (time for sign-up, the handwriting check and picking subjects),
+  // so a later sign-in, another device or a cleared browser never brings it back. It needs a real
   // account, so it only shows with Supabase configured, and never over the profile-setup flow or
-  // a screen break.
+  // a screen break. The code can always be made in Settings.
   const [parentPromptDone, setParentPromptDone] = useState(false);
-  const parentPromptStudent = supabaseConfigured && signedIn && authRole === "student" && !mentorOpen && !parentOpen
+  const accountCreatedAt = Date.parse(authSession?.user?.created_at || "");
+  const newAccount = Number.isFinite(accountCreatedAt) && Date.now() - accountCreatedAt < 60 * 60 * 1000;
+  const parentPromptStudent = supabaseConfigured && signedIn && authRole === "student" && newAccount && !mentorOpen && !parentOpen
     ? authUserId
     : null;
   const parentPrompt = parentPromptStudent && !parentPromptDone && !breakLockUntil && !parentPromptAnswered(parentPromptStudent)
@@ -1166,7 +1169,6 @@ const App = () => {
             />
           ),
           leaderboard: <LeaderboardPage signedIn={signedIn} studentName={studentName} t={t} />,
-          worksheets: <MotorWorksheetsPage handwritingType={studentProfile?.handwritingType} t={t} />,
           mindful: <ErrorBoundary name="Mindful Corner" t={t} onClose={() => goToTab("home")}><MindfulCorner studentId={studentEmail} accountId={supabaseConfigured && authRole === "student" ? authUserId : null} signedIn={signedIn} onSignIn={() => setLoginOpen(true)} t={t} onAward={() => setMindfulVersion((version) => version + 1)} onClose={() => goToTab("home")} /></ErrorBoundary>,
           relax: <RelaxationRoom onBack={() => goToTab("home")} t={t} />,
           sessions: (
