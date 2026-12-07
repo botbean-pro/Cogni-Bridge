@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Check } from "lucide-react";
-import { getSessionSubjectLabel, studentSubjects } from "../../../constants";
+import { getSessionSubjectLabel, subjects } from "../../../constants";
 import { createParentLinkCode } from "../../../parentPortal";
 import { loadScreenTime, readLocalScreenTime } from "../../../screenTime";
 import { supabaseConfigured } from "../../../supabaseClient";
@@ -108,7 +108,7 @@ export function SettingsPage({ studentEmail, studentId, studentName, studentProf
         <h3 id="settings-subjects-heading">{t("chooseStudySubjects")}</h3>
         <p>{t("chooseStudySubjectsCopy")}</p>
         <div className="student-subject-options">
-          {studentSubjects.map((subject) => {
+          {subjects.map((subject) => {
             const selected = subjectSelection.includes(subject);
             return <button
               type="button"

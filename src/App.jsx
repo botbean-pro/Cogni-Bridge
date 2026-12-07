@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, X } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { classNames, demoStudents, getSessionTitle, initialSessions, readStudents, studentSubjects } from "./constants";
+import { classNames, demoStudents, getSessionTitle, initialSessions, readStudents, subjects } from "./constants";
 import { AccessibilityPanel, AuthModal, CreateAccountPage } from "./components/AccessAndAuth";
 import { StudentProfileFlow } from "./components/StudentProfileFlow";
 import { HomePage, AboutPage, SessionsPage, StudyPage, FlowPage, MessagesPage } from "./components/LearningPages";
@@ -55,7 +55,7 @@ const readPreferredSubjects = (email) => {
   if (!email) return [];
   try {
     const saved = JSON.parse(localStorage.getItem(`cognibridge_subjects_${email.toLowerCase()}`) || "[]");
-    return Array.isArray(saved) ? saved.filter((subject) => studentSubjects.includes(subject)) : [];
+    return Array.isArray(saved) ? saved.filter((subject) => subjects.includes(subject)) : [];
   } catch {
     return [];
   }
@@ -284,7 +284,7 @@ const App = () => {
   }, [activeTab, sensoryTrackerEnabled, authUserId, studentEmail]);
 
   const savePreferredSubjects = async (selection) => {
-    const selected = studentSubjects.filter((subject) => selection.includes(subject));
+    const selected = subjects.filter((subject) => selection.includes(subject));
     if (!selected.length) return false;
     if (supabaseConfigured) {
       if (!authUserId) {

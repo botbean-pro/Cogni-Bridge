@@ -20,9 +20,9 @@ export const demoStudents = [
   { name: "Ishita", email: "ishita@cognibridge.com", password: "password123", role: "Student" },
   { name: "Vibhor", email: "vibhor@cognibridge.com", password: "password123", role: "Student" },
 ];
-export const subjects = ["Maths", "Science", "English", "SST", "Hindi", "Languages", "Computer Science", "Artificial Intelligence", "Art"];
-// What a student can pick in "Choose your subjects" (sign-up and Settings). Mentors can still run Languages sessions.
-export const studentSubjects = subjects.filter((subject) => subject !== "Languages");
+// Subjects students can pick and mentors can schedule. "Languages" was dropped: older Languages
+// sessions still list under their own heading, but no new ones can be made.
+export const subjects = ["Maths", "Science", "English", "SST", "Hindi", "Computer Science", "Artificial Intelligence", "Art"];
 export const sessionSubjectTranslations = {
   Maths: "subjectMaths",
   Science: "subjectScience",
