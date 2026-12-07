@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { navigation, classNames } from "../../constants";
 import { LogoImage } from "../Brand";
-import { BookOpen, Compass, Crown, Ellipsis, Headphones, Heart, LockKeyhole, PanelLeftClose, PanelLeftOpen, PenLine, Sparkles } from "lucide-react";
+import { BookOpen, Compass, Crown, Ellipsis, Headphones, Heart, LockKeyhole, PanelLeftClose, PanelLeftOpen, Sparkles } from "lucide-react";
 import { studentTabPaths } from "../../routes";
 import { usePageTitle } from "../../pageTitle";
 import { useActiveTabInView } from "../../useRailScroll";
@@ -32,7 +32,7 @@ export const studentRailItems = (signedIn, sensoryTrackerEnabled) => (signedIn
     [Crown, "premium"],
     [Compass, "careers"],
     [Sparkles, "mindful"], [Headphones, "relax"],
-    [PenLine, "worksheets"],
+    // Motor worksheets have no tab: they open from a session page in the hour before it starts.
     ...(sensoryTrackerEnabled ? [[Heart, "sensory"]] : []),
     ...navigation.filter(([, , tab]) => tab === "leaderboard").map(([Icon, , tab]) => [Icon, tab]),
   ]

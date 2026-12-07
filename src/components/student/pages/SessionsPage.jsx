@@ -38,18 +38,20 @@ function SessionWarmup({ session, t }) {
     : warmup.state === "before" ? t("ws_sessionLocked", { time: warmup.opensAt })
       : t("ws_sessionClosed");
 
+  // A card above the session: locked (dimmed, no button) until the hour before it starts.
   return (
-    <div className="session-warmup">
-      <button
-        type="button"
-        className={classNames("attendance-button", !open && "is-locked")}
-        disabled={!open}
-        onClick={() => navigate(studentTabPaths.worksheets)}
-      >
-        {open ? <PenLine size={16} /> : <Lock size={16} />} {t("ws_sessionButton")}
-      </button>
-      <small className="register-toggle-hint">{hint}</small>
-    </div>
+    <section className={classNames("session-warmup", open ? "is-open" : "is-locked")} aria-live="polite">
+      <span className="session-warmup-icon" aria-hidden="true">{open ? <PenLine size={20} /> : <Lock size={20} />}</span>
+      <div className="session-warmup-copy">
+        <strong>{t("ws_sessionButton")}</strong>
+        <small>{hint}</small>
+      </div>
+      {open && (
+        <button type="button" className="primary-btn" onClick={() => navigate(studentTabPaths.worksheets)}>
+          <PenLine size={16} /> {t("ws_title")}
+        </button>
+      )}
+    </section>
   );
 }
 
@@ -62,6 +64,7 @@ function SessionDetail({ session, signedIn, registered, attended, onBack, onSign
   return (
     <div className="session-detail">
       <button className="back-link" onClick={onBack}><ArrowLeft size={17} /> {t("backToSessions")}</button>
+      {signedIn && <SessionWarmup session={session} t={t} />}
       <div className="detail-header">
         <div>
           <span className="subject-pill">{getSessionSubjectLabel(session.subject, t)}</span>
@@ -96,7 +99,6 @@ function SessionDetail({ session, signedIn, registered, attended, onBack, onSign
               <CheckCircle2 size={16} /> {t("markAttended")}
             </button>
           ) : null}
-          {signedIn && registered && <SessionWarmup session={session} t={t} />}
           {registered && <a href={session.meetLink} target="_blank" rel="noopener noreferrer">{t("joinGoogleMeet")} <ChevronRight size={15} /></a>}
         </div>
       </div>

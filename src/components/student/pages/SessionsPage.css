@@ -161,7 +161,12 @@
 .private-student-sessions article a { display:inline-flex; align-items:center; color:var(--teal-dark); font-weight:800; text-decoration:none; }
 @media (max-width:600px) { .private-student-sessions article { align-items:flex-start; flex-direction:column; } }
 
-/* Motor worksheet warm-up in the session card: open only in the hour before the session. */
-.session-warmup { display:grid; gap:6px; justify-items:start; }
-.session-warmup .attendance-button.is-locked,
-.session-warmup .attendance-button.is-locked:hover { opacity:.6; cursor:not-allowed; background:transparent; color:var(--muted); }
+/* Motor worksheet warm-up above the session: open only in the hour before it starts. */
+.session-warmup { display:flex; flex-wrap:wrap; align-items:center; gap:14px; margin:0 0 18px; padding:16px 18px; border:2px solid var(--card-bd, var(--line)); border-radius:var(--r-m, 18px); background:var(--surface); }
+.session-warmup-icon { display:grid; place-items:center; flex:none; width:42px; height:42px; border-radius:50%; background:var(--primary); color:#172629; }
+.session-warmup-copy { display:grid; gap:4px; flex:1 1 220px; min-width:0; }
+.session-warmup-copy small { color:var(--muted); line-height:1.45; }
+.session-warmup .primary-btn { display:inline-flex; align-items:center; gap:8px; flex:none; }
+.session-warmup.is-locked { border-style:dashed; }
+.session-warmup.is-locked .session-warmup-icon { background:transparent; border:2px solid var(--line); color:var(--muted); }
+.session-warmup.is-locked .session-warmup-copy strong { color:var(--muted); }

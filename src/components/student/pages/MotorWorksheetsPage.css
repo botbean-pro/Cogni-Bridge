@@ -1,5 +1,6 @@
 /* Printable fine-motor worksheets. On paper the app chrome goes away and each sheet gets a page. */
 .worksheets-page { display: grid; gap: 20px; max-width: 980px; }
+.worksheets-page .worksheets-back { justify-self: start; margin: 0; }
 .worksheets-head { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; justify-content: space-between; }
 .worksheets-head h1 { margin: 6px 0 0; }
 .worksheets-head > div > p { margin: 10px 0 0; max-width: 60ch; color: var(--muted); line-height: 1.55; }
@@ -26,7 +27,7 @@
 .worksheets-note { color: var(--muted); font-size: calc(13px * var(--text-scale, 1)); }
 
 @media print {
-  .student-rail, .student-topbar, .accessibility-panel, .quiet-player, .worksheets-print,
+  .student-rail, .student-topbar, .accessibility-panel, .quiet-player, .worksheets-print, .worksheets-back,
   .worksheets-filters, .worksheets-note { display: none !important; }
   .worksheets-page { max-width: none; gap: 0; }
   .worksheet-card { padding: 0 0 12px; border: 0; break-after: page; background: #fff; }

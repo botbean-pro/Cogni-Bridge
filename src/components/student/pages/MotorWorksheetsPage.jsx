@@ -1,5 +1,7 @@
 import React, { useState } from "react";
-import { Printer } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { ArrowLeft, Printer } from "lucide-react";
+import { studentTabPaths } from "../../../routes";
 import "./MotorWorksheetsPage.css";
 
 // Printable fine-motor worksheets, for the five minutes before or after a session.
@@ -133,13 +135,19 @@ export function MotorWorksheetsPage({ handwritingType = "", t = (key) => key }) 
   // App already has on the student profile.
   const spacing = handwritingType || "";
   const [only, setOnly] = useState("");
+  const navigate = useNavigate();
 
   // The sheet matching the handwriting check first, then the rest.
   const ordered = [...worksheets].sort((left, right) =>
     Number(right.helps === spacing) - Number(left.helps === spacing));
   const shown = only ? ordered.filter((sheet) => sheet.id === only) : ordered;
 
-  return <div className="worksheets-page">
+  // There's no rail tab for this page (it opens from a session), so it leads back the way it came.
+  const goBack = () => (window.history.length > 1 ? navigate(-1) : navigate(studentTabPaths.sessions));
+
+  // `content` gives the page the same padding as every other student page.
+  return <section className="content"><div className="worksheets-page">
+    <button type="button" className="back-link worksheets-back" onClick={goBack}><ArrowLeft size={17} /> {t("backToSessions")}</button>
     <div className="worksheets-head">
       <div>
         <p className="eyebrow">{t("ws_eyebrow")}</p>
@@ -175,5 +183,5 @@ export function MotorWorksheetsPage({ handwritingType = "", t = (key) => key }) 
     </section>)}
 
     <p className="worksheets-note">{t("ws_note")}</p>
-  </div>;
+  </div></section>;
 }
