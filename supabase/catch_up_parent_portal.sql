@@ -9,7 +9,9 @@
 --   20261012000400_student_note_access.sql
 --   20261012000600_parent_portal.sql
 --   20261013000100_claim_parent_role.sql
--- Afterwards, re-run supabase/demo_child_seed.sql to create and link the demo child.
+-- Afterwards, re-run supabase/demo_child_seed.sql to create and link the demo child,
+-- then re-apply 20261205000100_claim_portal_role.sql: this file still holds the older
+-- parent-only claim_parent_role() and would undo that migration's two-way switch.
 
 -- The 'parent' role value must already be committed before the functions below are created.
 do $$

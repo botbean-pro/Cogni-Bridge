@@ -20,6 +20,7 @@ export const activities = [
   { id: 'snake', path: 'snake', icon: '🐍', group: 'Playing', titleKey: 'mcSnakeTitle', noteKey: 'mcSnakeNote', title: 'Snake' },
   { id: 'simon', path: 'simon-memory', icon: '🎵', group: 'Playing', titleKey: 'mcSimonTitle', noteKey: 'mcSimonNote', title: 'Simon Memory' },
   { id: 'breathing', path: 'breathing-buddy', icon: '🌈', group: 'Relaxing', titleKey: 'mcBreathingTitle', noteKey: 'mcBreathingNote', title: 'Breathing Buddy' },
+  { id: 'deepDive', path: 'deep-dive', icon: '🌊', group: 'Educational', titleKey: 'mcDeepDiveTitle', noteKey: 'mcDeepDiveNote', title: 'Deep Dive' },
   { id: 'garden', path: 'sensory-garden', icon: '🌻', group: 'Relaxing', titleKey: 'mcGardenTitle', noteKey: 'mcGardenNote', title: 'Sensory Garden' },
 ];
 

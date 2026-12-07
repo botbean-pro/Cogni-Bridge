@@ -20,7 +20,7 @@ export function MentorLoginPage({
       <header className="sidebar mentor-login-topbar">
         <button className="mentor-wordmark" onClick={onBack}>
           <span><LogoImage size={38} /></span>
-          <strong>CogniBridge <small>{t("mentorSpace")}</small></strong>
+          <strong>{t("brandName")} <small>{t("mentorSpace")}</small></strong>
         </button>
         <button className="mentor-login-back" onClick={onBack}>
           <ArrowLeft size={18} /> {t("backToLearnerView")}

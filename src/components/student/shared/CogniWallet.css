@@ -84,3 +84,14 @@
   .cogni-store-open:hover,.cogni-reward-card:hover,.cogni-reward-footer button:hover:not(:disabled),.cogni-confirm-actions button:hover:not(:disabled) { transform:none; }
   .cogni-spin { animation:none; }
 }
+
+/* Workshop ticket, shown as soon as a workshop is redeemed and reopenable from "Your rewards". */
+.cogni-ticket { position:relative; width:min(460px,100%); padding:28px 26px 22px; border:2px solid var(--card-bd); border-radius:20px; background:var(--surface); color:var(--text); }
+.cogni-ticket h2 { margin:6px 0 0; font-size:calc(22px * var(--text-scale,1)); }
+.cogni-ticket-rows { display:grid; gap:12px; margin:20px 0 0; }
+.cogni-ticket-rows > div { display:grid; gap:3px; padding-bottom:12px; border-bottom:1px dashed var(--line); }
+.cogni-ticket-rows > div:last-child { padding-bottom:0; border-bottom:0; }
+.cogni-ticket-rows dt { display:flex; align-items:center; gap:7px; color:var(--muted); font-size:calc(12px * var(--text-scale,1)); font-weight:700; text-transform:uppercase; letter-spacing:.06em; }
+.cogni-ticket-rows dd { margin:0; line-height:1.5; }
+.cogni-ticket-note { margin:18px 0 0; color:var(--muted); font-size:calc(13px * var(--text-scale,1)); line-height:1.5; }
+.cogni-ticket-open { margin-left:auto; display:inline-flex; align-items:center; gap:6px; padding:6px 11px; border:1px solid var(--line); border-radius:999px; background:var(--surface); color:var(--text); font:inherit; font-size:calc(12px * var(--text-scale,1)); font-weight:700; cursor:pointer; }

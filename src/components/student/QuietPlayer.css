@@ -1,0 +1,46 @@
+/* The floating Quiet space player. It sits above the bottom bar on phones (--rail-h) so it never
+   covers the navigation, and it is the only place the Quiet space video is ever rendered. */
+.quiet-player {
+  position: fixed;
+  z-index: 60;
+  right: 18px;
+  bottom: calc(18px + var(--rail-h, 0px));
+  display: flex;
+  width: min(330px, calc(100vw - 36px));
+  gap: 11px;
+  padding: 10px;
+  border: 2px solid var(--card-bd, #172629);
+  border-radius: 16px;
+  background: var(--surface, #fff);
+  box-shadow: 0 10px 30px rgba(20, 40, 42, .18);
+}
+.quiet-player-video { flex: none; width: 118px; overflow: hidden; border-radius: 10px; background: #000; }
+.quiet-player-video iframe { display: block; width: 118px; height: 67px; border: 0; }
+.quiet-player-body { display: grid; min-width: 0; align-content: start; gap: 6px; }
+.quiet-player-body > strong {
+  overflow: hidden;
+  color: var(--text, #152729);
+  font-size: calc(13px * var(--text-scale, 1));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quiet-player-row { display: flex; gap: 5px; }
+.quiet-player-row button {
+  display: grid;
+  width: 29px;
+  height: 29px;
+  place-items: center;
+  border: 1px solid var(--line, #c9d8d6);
+  border-radius: 50%;
+  background: var(--surface-2, #dde9e7);
+  color: var(--text, #152729);
+  cursor: pointer;
+}
+.quiet-player-volume { display: flex; align-items: center; gap: 6px; color: var(--muted, #5a6d70); font-size: calc(11px * var(--text-scale, 1)); }
+.quiet-player-volume input { min-width: 0; flex: 1; accent-color: var(--primary, #19bea9); }
+.quiet-player-volume output { min-width: 2.4ch; text-align: right; }
+.quiet-player-volume-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@media (max-width: 640px) {
+  .quiet-player { right: 10px; left: 10px; width: auto; }
+}

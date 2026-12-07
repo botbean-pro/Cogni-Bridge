@@ -260,6 +260,7 @@ export function MentorPortal({ sessions, notes, initialLoggedIn = false, mentorI
       sessions={sessions}
       mentorId={mentorId}
       notes={notes}
+      language={language}
       actionError={actionError}
       tab={tab}
       setTab={(nextTab) => { setActionError(""); setTab(nextTab); }}

@@ -22,6 +22,11 @@ import {
   Accessibility,
   Users,
   Trophy,
+  BadgeCheck,
+  Gift,
+  Lightbulb,
+  LoaderCircle,
+  X,
 } from "lucide-react";
 import { formatSession, getSessionSubjectLabel, readStudents, subjects } from "../../../constants";
 import { loadMentorParentMessages } from "../../../parentPortal";
@@ -32,13 +37,27 @@ import { loadScreenTime, readLocalScreenTime } from "../../../screenTime";
 import { SessionStudents } from "../SessionStudents";
 import { MentorStudentPage } from "./MentorStudentPage";
 import { HandwritingFindings } from "../HandwritingFindings";
+import { useRefreshOnReturn } from "../useRefreshOnReturn";
 import { MentorParentChat } from "../MentorParentChat";
 import { usePageTitle } from "../../../pageTitle";
 import { useActiveTabInView } from "../../../useRailScroll";
 import { RailMoreSheet } from "../../shared/RailMoreSheet";
 import { mentorStudentPath, parseMentorStudentPath } from "../../../routes";
 import { deletePrivateSession, loadMentorPrivateSessions } from "../../../privateSessions";
-import { createMeetLink, listStudentsForMentor, loadMentorLearningActivity, loadMentorLeaderboard, loadMentorName, setMyStudent } from "../../../mentorContent";
+import { DEMO_MENTOR_ID, createMeetLink, listStudentsForMentor, loadMentorLearningActivity, loadMentorLeaderboard, loadMentorName, loadSupportIdeas, setMyStudent } from "../../../mentorContent";
+import {
+  claimMentorReward,
+  hasMentorClaim,
+  mentorPointsLeft,
+  mentorRewardById,
+  mentorRewardCatalog,
+  mentorRankFor,
+  pointsToNextMentorRank,
+  readMentorRewards,
+  settleAutomaticMentorRewards,
+} from "../../../mentorRewards";
+import { supabase, supabaseConfigured } from "../../../supabaseClient";
+import { MENTOR_EMAIL } from "../../../constants";
 import {
   loadMentorCheckins,
   markMentorNotificationViewed,
@@ -70,7 +89,7 @@ function MentorNavigation({ tab, setTab, mentorId, mentorName, unreadSupportCoun
     <aside className="mentor-nav has-more">
       <div className="mentor-rail-brand">
         <span className="mentor-rail-logo"><LogoImage size={42} /></span>
-        <span className="mentor-rail-brand-copy"><strong>CogniBridge</strong><small>{t("md_space")}</small></span>
+        <span className="mentor-rail-brand-copy"><strong>{t("brandName")}</strong><small>{t("md_space")}</small></span>
       </div>
       {items.map(([key, Icon, label]) => (
         <button
@@ -204,7 +223,46 @@ function useMentorSupport(mentorId, t) {
   };
 }
 
-function SensorySupportPage({ support, t }) {
+// "Ideas to try" on a shared check-in. The summary sent to the model is built from the ratings
+// and the student's own note only, so no name or id leaves the browser.
+function SupportIdeas({ entry, language, t }) {
+  const [ideas, setIdeas] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const summary = [
+    `Mood: ${entry.mood || "not given"}`,
+    `Feelings: ${entry.emotions?.length ? entry.emotions.join(", ") : "not listed"}`,
+    entry.energy != null ? `Energy: ${entry.energy}/5` : "",
+    entry.comfort != null ? `Comfort: ${entry.comfort}/5` : "",
+    entry.causes?.length ? `What made the day feel this way: ${entry.causes.join(", ")}` : "",
+    `Help asked for: ${entry.mentor_help && entry.mentor_help !== "none" ? entry.mentor_help : "none"}`,
+    entry.mentor_message ? `The student wrote: ${String(entry.mentor_message).slice(0, 500)}` : "",
+  ].filter(Boolean).join("\n");
+
+  const ask = () => {
+    setBusy(true);
+    setError("");
+    loadSupportIdeas(summary, language)
+      .then((result) => setIdeas(result))
+      .catch(() => setError(t("md_ideasFail")))
+      .finally(() => setBusy(false));
+  };
+
+  return <div className="mentor-sensory-ideas">
+    <button type="button" className="mentor-ideas-button" onClick={ask} disabled={busy}>
+      {busy ? <LoaderCircle size={16} className="mentor-ideas-spin" aria-hidden="true" /> : <Lightbulb size={16} aria-hidden="true" />}
+      {busy ? t("md_ideasLoading") : ideas.length ? t("md_ideasAgain") : t("md_ideasAsk")}
+    </button>
+    {error && <p className="mentor-ideas-error" role="alert">{error}</p>}
+    {ideas.length > 0 && <>
+      <ul className="mentor-ideas-list">{ideas.map((idea, index) => <li key={index}>{idea}</li>)}</ul>
+      <p className="mentor-ideas-note">{t("md_ideasNote")}</p>
+    </>}
+  </div>;
+}
+
+function SensorySupportPage({ support, language, t }) {
   const { checkins, notifications, students, error, markAllViewed, respond } = support;
   const notificationFor = (entry) => notifications.find((item) => item.checkin_id === entry.id);
   const needsSupport = (entry) => entry.mentor_help !== "none" && !notificationFor(entry)?.addressed_at;
@@ -230,14 +288,15 @@ function SensorySupportPage({ support, t }) {
           const requestsHelp = entry.mentor_help !== "none";
           const notification = notificationFor(entry);
           const addressed = Boolean(notification?.addressed_at);
-          const studentName = students.find((student) => student.id === entry.student_id)?.display_name || t("md_student");
+          const studentName = entry.student_name || students.find((student) => student.id === entry.student_id)?.display_name || t("md_student");
           return <article className="mentor-sensory-card" key={entry.id}>
-            <div className="mentor-sensory-top"><div><strong>{studentName}</strong><small>{new Date(entry.created_at).toLocaleString()}</small></div>{requestsHelp && <span className={addressed ? "addressed" : "support-requested"}>{t(addressed ? "md_addressed" : "md_supportRequested")}</span>}</div>
+            <div className="mentor-sensory-top"><div><strong>{studentName}{entry.sample && <small className="mentor-leaderboard-sample">{t("mr_sample")}</small>}</strong><small>{new Date(entry.created_at).toLocaleString()}</small></div>{requestsHelp && <span className={addressed ? "addressed" : "support-requested"}>{t(addressed ? "md_addressed" : "md_supportRequested")}</span>}</div>
             <p><strong>{t("md_mood")}</strong> {t(`mood_${entry.mood}`)} · <strong>{t("sn_dEmotions")}</strong> {entry.emotions?.length ? entry.emotions.map((key) => t(`emotion_${key}`)).join(", ") : t("md_notListed")}</p>
             {entry.energy != null && <p><strong>{t("sn_dEnergy")}</strong> {entry.energy}/5 · <strong>{t("sn_dComfort")}</strong> {entry.comfort}/5</p>}
             {requestsHelp && <p><strong>{t("md_helpRequested")}</strong> {t(`mentorHelp_${entry.mentor_help}`)}</p>}
             {entry.mentor_message && <blockquote>{entry.mentor_message}</blockquote>}
             {entry.day_note && <p>{entry.day_note}</p>}
+            <SupportIdeas entry={entry} language={language} t={t} />
             {notification && (addressed ? (
               notification.mentor_message && <p><strong>{t("md_yourReply")}</strong> {notification.mentor_message}</p>
             ) : <div className="mentor-sensory-actions">
@@ -497,6 +556,8 @@ function MentorSettingsPage({ mentorId, onChanged, t }) {
   const [search, setSearch] = useState("");
   const [savingId, setSavingId] = useState(null);
   const navigate = useNavigate();
+  // A student can redo their handwriting check at any time, so re-read the list on the way back.
+  const returns = useRefreshOnReturn();
 
   useEffect(() => {
     if (!mentorId) return undefined;
@@ -508,7 +569,7 @@ function MentorSettingsPage({ mentorId, onChanged, t }) {
       if (isCurrent) setError(t("md_setLoadFail"));
     }).finally(() => { if (isCurrent) setLoading(false); });
     return () => { isCurrent = false; };
-  }, [mentorId]);
+  }, [mentorId, returns]);
 
   const toggle = async (row) => {
     const next = !row.is_mine;
@@ -658,10 +719,118 @@ function StudentPerformancePage({ mentorId, assignedStudents, t }) {
   </>;
 }
 
-function MentorLeaderboardPage({ mentorId, t }) {
+// The address a claimed certificate should go to: the signed-in mentor's own, or the demo one.
+function useMentorEmail() {
+  const [email, setEmail] = useState(supabaseConfigured ? "" : MENTOR_EMAIL);
+  useEffect(() => {
+    if (!supabaseConfigured) return undefined;
+    let isCurrent = true;
+    supabase.auth.getUser().then(({ data }) => {
+      if (isCurrent) setEmail(data?.user?.email || "");
+    }).catch(() => { /* The panel just shows no address. */ });
+    return () => { isCurrent = false; };
+  }, []);
+  return email;
+}
+
+// Points spent on certificates. Automatic awards arrive on their own once the mentor passes the
+// threshold; manual ones are redeemed here. Making and emailing the certificate is still to come,
+// so a claim is recorded as queued and the panel says so.
+function MentorRewardsPanel({ mentorKey, earnedPoints, email, mentorName, t }) {
+  const [ledger, setLedger] = useState(() => readMentorRewards(mentorKey));
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [preview, setPreview] = useState(null);
+
+  useEffect(() => {
+    const { ledger: next, issued } = settleAutomaticMentorRewards(mentorKey, earnedPoints, email);
+    setLedger(next);
+    setNotice(issued.length ? t("mr_autoIssued", { names: issued.map((reward) => t(reward.titleKey)).join(", ") }) : "");
+  }, [mentorKey, earnedPoints, email]);
+
+  const left = mentorPointsLeft(earnedPoints, ledger);
+  const redeem = (rewardId) => {
+    const result = claimMentorReward(mentorKey, rewardId, earnedPoints, email);
+    if (result.error) { setError(t(result.error)); setNotice(""); return; }
+    setError("");
+    setLedger(result.ledger);
+    setNotice(t("mr_queued", { name: t(mentorRewardById(rewardId).titleKey), email: email || t("mr_noEmail") }));
+  };
+
+  return <section className="mentor-rewards">
+    <div className="mentor-rewards-head">
+      <h2><Gift size={19} aria-hidden="true" /> {t("mr_heading")}</h2>
+      <p>{t("mr_subtitle")}</p>
+      <p className="mentor-rewards-balance">
+        <strong>{left} {t("md_lbPts")}</strong>
+        <span>{t("mr_earned", { points: earnedPoints })}</span>
+      </p>
+    </div>
+    {notice && <p className="mentor-rewards-notice" role="status">{notice}</p>}
+    {error && <p className="error-popup" role="alert">{error}</p>}
+    <ul className="mentor-rewards-grid">{mentorRewardCatalog.map((reward) => {
+      const claimed = hasMentorClaim(ledger, reward.id);
+      const automatic = reward.claim === "automatic";
+      return <li key={reward.id} className={`mentor-reward-card${claimed ? " is-claimed" : ""}`}>
+        <span className="mentor-reward-icon" aria-hidden="true">{claimed ? <BadgeCheck size={20} /> : <Award size={20} />}</span>
+        <strong>{t(reward.titleKey)}</strong>
+        <small>{t(reward.noteKey)}</small>
+        <span className="mentor-reward-cost">{automatic
+          ? t("mr_autoAt", { points: reward.threshold })
+          : t("mr_costs", { points: reward.cost })}</span>
+        <div className="mentor-reward-actions">
+          <button type="button" onClick={() => setPreview(reward)}>{t("mr_preview")}</button>
+          {claimed
+            ? <span className="mentor-reward-claimed">{t("mr_claimed")}</span>
+            : automatic
+              ? <span className="mentor-reward-claimed">{t("mr_notYet")}</span>
+              : <button type="button" className="mentor-reward-redeem" disabled={left < reward.cost} onClick={() => redeem(reward.id)}>
+                {left < reward.cost ? t("mr_short") : t("mr_redeem")}
+              </button>}
+        </div>
+      </li>;
+    })}</ul>
+    {preview && <div className="mentor-cert-preview" role="dialog" aria-modal="true" aria-label={t("mr_previewTitle")}>
+      <div className="mentor-cert-sheet">
+        <button type="button" className="mentor-cert-close" onClick={() => setPreview(null)} aria-label={t("close")}><X size={18} /></button>
+        <p className="mentor-cert-eyebrow">Cogni-Bridge</p>
+        <h3>{t(preview.titleKey)}</h3>
+        <p className="mentor-cert-awarded">{t("mr_awardedTo")}</p>
+        <p className="mentor-cert-name">{mentorName || t("mentor")}</p>
+        <p className="mentor-cert-body">{t(preview.noteKey)}</p>
+        <p className="mentor-cert-meta">{new Date().toLocaleDateString(document.documentElement.lang || "en-IN", { dateStyle: "long" })}</p>
+        <p className="mentor-cert-note">{t("mr_previewNote")}</p>
+      </div>
+    </div>}
+  </section>;
+}
+
+// Where this mentor stands: their rank title, their place on the board, how far the next rank is,
+// and a shout-out for whoever is top.
+function MentorStanding({ mentors, currentId, t }) {
+  const place = mentors.findIndex((mentor) => mentor.mentor_id === currentId);
+  const me = place >= 0 ? mentors[place] : null;
+  const leader = mentors[0];
+  const next = me ? pointsToNextMentorRank(me.points) : null;
+
+  return <section className="mentor-standing">
+    {leader && <p className="mentor-standing-shout"><Trophy size={16} aria-hidden="true" /> {t("mr_shoutout", { name: leader.display_name, points: leader.points })}</p>}
+    {me && <div className="mentor-standing-me">
+      <span className="mentor-standing-rank">{t(mentorRankFor(me.points).key)}</span>
+      <p>{t("mr_youArePlaced", { place: place + 1, total: mentors.length })}</p>
+      {next
+        ? <p className="mentor-standing-next">{t("mr_toNextRank", { points: next.needed, rank: t(next.key) })}</p>
+        : <p className="mentor-standing-next">{t("mr_topRank")}</p>}
+    </div>}
+  </section>;
+}
+
+function MentorLeaderboardPage({ mentorId, mentorName, t }) {
   const [mentors, setMentors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const email = useMentorEmail();
+  const currentId = mentorId || DEMO_MENTOR_ID;
 
   useEffect(() => {
     let isCurrent = true;
@@ -680,13 +849,22 @@ function MentorLeaderboardPage({ mentorId, t }) {
     {error && <p className="error-popup" role="alert">{error}</p>}
     {loading ? <p className="mentor-subtitle" role="status">{t("md_lbLoading")}</p>
       : !mentors.length ? <div className="performance-empty"><Trophy size={24} /><h2>{t("md_lbEmptyTitle")}</h2><p>{t("md_lbEmptyCopy")}</p></div>
-        : <div className="mentor-leaderboard">{mentors.map((mentor, index) => <article className={`mentor-leaderboard-row${mentor.mentor_id === mentorId ? " is-current" : ""}`} key={mentor.mentor_id}>
+        : <div className="mentor-leaderboard">{mentors.map((mentor, index) => <article className={`mentor-leaderboard-row${mentor.mentor_id === currentId ? " is-current" : ""}`} key={mentor.mentor_id}>
           <span className={`mentor-leaderboard-rank${index < 3 ? " top-rank" : ""}`}>{index < 3 && <Award size={17} aria-hidden="true" />}<span>#{index + 1}</span></span>
           <span className="mentor-leaderboard-avatar" aria-hidden="true">{mentor.display_name?.charAt(0)?.toUpperCase() || "M"}</span>
-          <span className="mentor-leaderboard-name">{mentor.display_name}{mentor.mentor_id === mentorId && <small>{t("md_lbYou")}</small>}</span>
+          <span className="mentor-leaderboard-name">{mentor.display_name}{mentor.mentor_id === currentId && <small>{t("md_lbYou")}</small>}{mentor.sample && <small className="mentor-leaderboard-sample">{t("mr_sample")}</small>}<small className="mentor-leaderboard-rankname">{t(mentorRankFor(mentor.points).key)}</small></span>
           <span className="mentor-leaderboard-sessions">{mentor.sessions_taught} {Number(mentor.sessions_taught) === 1 ? t("md_lbSession") : t("md_lbSessions")}</span>
           <strong className="mentor-leaderboard-points">{mentor.points} {t("md_lbPts")}</strong>
         </article>)}</div>}
+    {!loading && mentors.length > 0 && <MentorStanding mentors={mentors} currentId={currentId} t={t} />}
+    {!loading && mentors.some((mentor) => mentor.sample) && <p className="mentor-rewards-foot">{t("mr_sampleNote")}</p>}
+    {!loading && <MentorRewardsPanel
+      mentorKey={mentorId || MENTOR_EMAIL}
+      earnedPoints={Number(mentors.find((mentor) => mentor.mentor_id === currentId)?.points || 0)}
+      email={email}
+      mentorName={mentorName}
+      t={t}
+    />}
   </>;
 }
 
@@ -756,6 +934,7 @@ export function MentorDashboard({
   sessions,
   mentorId,
   notes,
+  language = "English",
   actionError,
   tab,
   setTab,
@@ -795,10 +974,10 @@ export function MentorDashboard({
           {activeTab === "performance" && <StudentPerformancePage mentorId={mentorId} assignedStudents={support.students} t={t} />}
           {studentPageId && <MentorStudentPage studentId={studentPageId} onBack={() => navigate("/mentor/settings")} t={t} />}
           {!studentPageId && activeTab === "settings" && <MentorSettingsPage mentorId={mentorId} onChanged={support.reload} t={t} />}
-          {activeTab === "leaderboard" && <MentorLeaderboardPage mentorId={mentorId} t={t} />}
+          {activeTab === "leaderboard" && <MentorLeaderboardPage mentorId={mentorId} mentorName={mentorName} t={t} />}
           {activeTab === "schedule" && <><SchedulePage form={form} setForm={setForm} onSubmit={onPublishSession} editing={Boolean(editingSessionId)} onCancelEdit={onCancelEdit} mentorId={mentorId} students={support.students} privateVersion={privateVersion} canSchedulePrivate={Boolean(mentorId)} t={t} />{mentorId && <PrivateSessionsList mentorId={mentorId} version={privateVersion} students={support.students} t={t} />}</>}
           {activeTab === "notes" && <NotesPage notes={notes} form={noteForm} setForm={setNoteForm} onSubmit={onUploadNote} onDownload={onDownloadNote} onView={onViewNote} onDelete={onDeleteNote} t={t} />}
-          {activeTab === "sensory" && mentorId && <SensorySupportPage support={support} t={t} />}
+          {activeTab === "sensory" && mentorId && <SensorySupportPage support={support} language={language} t={t} />}
           {activeTab === "messages" && mentorId && <MentorParentChat mentorId={mentorId} parentMessages={parentMessages} students={support.students} t={t} />}
         </section>
       </div>

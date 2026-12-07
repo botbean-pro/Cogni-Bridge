@@ -30,11 +30,22 @@ import { useHoverReadAloud } from "./components/student/flow/useHoverReadAloud";
 import { accountPaths, isPortalPath, normalizePath, parseStudentPath, sessionPath, studentTabPaths, useOverlayFlag } from "./routes";
 import { MindfulCorner } from "./components/student/pages/MindfulCorner";
 import { RelaxationRoom } from "./components/RelaxationRoom";
+import { QuietPlayer } from "./components/student/QuietPlayer";
+import { ParentConnectPrompt, parentPromptAnswered } from "./components/student/ParentConnectPrompt";
+import { MotorWorksheetsPage } from "./components/student/pages/MotorWorksheetsPage";
 import { useImmersiveEffects } from "./immersiveEffects";
 import { ErrorBoundary } from "./components/shared/ErrorBoundary";
 import { loadStudentCheckins } from "./studentSensory";
 import { addLocalScreenTime, localDateKey, recordScreenTime } from "./screenTime";
 import { BreakLockScreen, useBreakTimer } from "./components/student/BreakLockScreen";
+
+// Supabase clears the sign-in details out of the URL once it has read them, so a failed Google
+// return (a redirect_to the project doesn't allow, a cancelled consent screen) is read first.
+const googleReturnError = (() => {
+  if (typeof window === "undefined") return "";
+  const params = new URLSearchParams(`${window.location.search.replace(/^\?/, "")}&${window.location.hash.replace(/^#/, "")}`);
+  return params.get("error_description") || params.get("error") || "";
+})();
 
 const readPreferredSubjects = (email) => {
   if (!email) return [];
@@ -80,6 +91,15 @@ const App = () => {
       return saved || "light";
     } catch {
       return "light";
+    }
+  });
+  // Contrast sits beside light/dark rather than inside it: the theme decides the palette, this
+  // decides how far apart its colours are. "normal" changes nothing.
+  const [contrast, setContrast] = useState(() => {
+    try {
+      return localStorage.getItem("cognibridge_contrast") || "normal";
+    } catch {
+      return "normal";
     }
   });
   const [textScale, setTextScale] = useState(1);
@@ -425,7 +445,7 @@ const App = () => {
     const user = authSession.user;
     let oauthRole = null;
     try {
-      oauthRole = window.localStorage.getItem("cognibridge_oauth_role");
+      oauthRole = window.sessionStorage.getItem("cognibridge_oauth_role");
     } catch { /* storage unavailable */ }
     const loadProfile = () => supabase.from("profiles")
       .select("id, display_name, role, preferred_subjects")
@@ -434,9 +454,16 @@ const App = () => {
     loadProfile()
       .then(async (result) => {
         let { data: profile } = result;
-        // A fresh Google account starts as a student; the Parent tab converts it.
-        if (oauthRole === "parent" && profile?.role === "student") {
-          const { error: claimError } = await supabase.rpc("claim_parent_role");
+        // A Google account can't say which side it is for, so the tab the person picked
+        // decides: one Google sign-in works on both the Student and the Parent tab.
+        // The function refuses once the account holds work on the side it would leave,
+        // and the role check below then turns that refusal into a message.
+        if (
+          (oauthRole === "student" || oauthRole === "parent") &&
+          (profile?.role === "student" || profile?.role === "parent") &&
+          profile.role !== oauthRole
+        ) {
+          const { error: claimError } = await supabase.rpc("claim_portal_role", { target_role: oauthRole });
           if (!claimError) profile = (await loadProfile()).data;
         }
         return { data: profile, error: result.error };
@@ -444,7 +471,7 @@ const App = () => {
       .then(({ data: profile, error }) => {
         if (!isCurrent) return;
         // Cleared only once a run has handled it, so a re-run of this effect still enforces it.
-        try { window.localStorage.removeItem("cognibridge_oauth_role"); } catch { /* storage unavailable */ }
+        try { window.sessionStorage.removeItem("cognibridge_oauth_role"); } catch { /* storage unavailable */ }
         if (error || !profile) {
           supabase.auth.signOut();
           return;
@@ -540,7 +567,7 @@ const App = () => {
     if (!authSettled || mentorOpen || parentOpen) return;
     const path = normalizePath(location.pathname);
     const isAccountFlow = path === accountPaths.createAccount || path === accountPaths.profileSetup;
-    const studentOnly = !signedIn && ["study", "settings", "messages"].includes(activeTab);
+    const studentOnly = !signedIn && ["study", "settings", "messages", "worksheets"].includes(activeTab);
     const gated = studentOnly || (activeTab === "sensory" && !sensoryTrackerEnabled) || (activeTab === "careers" && !(signedIn && isGrade12));
     const unknown = !route.tab && !isAccountFlow && path !== "/";
     if (gated || unknown) navigate("/", { replace: true });
@@ -650,6 +677,15 @@ const App = () => {
 
   useEffect(() => {
     try {
+      localStorage.setItem("cognibridge_contrast", contrast);
+    } catch {
+      // Keep the selected contrast for this session if browser storage is unavailable.
+    }
+    document.documentElement.dataset.contrast = contrast;
+  }, [contrast]);
+
+  useEffect(() => {
+    try {
       localStorage.setItem("cognibridge_language", studentLanguage);
     } catch {
       // Keep language selection available when browser storage is disabled.
@@ -688,6 +724,17 @@ const App = () => {
     window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(""), 2800);
   };
+  // A Google sign-in that comes back without a session says so, instead of looking like nothing happened.
+  useEffect(() => {
+    if (!googleReturnError) return;
+    console.error(`Google sign-in returned: ${googleReturnError}`);
+    notify(t("googleReturnError"));
+    const kept = new URLSearchParams(window.location.search);
+    ["error", "error_code", "error_description"].forEach((name) => kept.delete(name));
+    const query = kept.toString();
+    window.history.replaceState({}, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+  }, []);
+
   // Every 30 minutes on the site a signed-in student gets a notification and a 5-minute screen break.
   const breakLockUntil = useBreakTimer({
     studentKey: supabaseConfigured ? authUserId : studentEmail,
@@ -696,6 +743,19 @@ const App = () => {
     onNotice: notify,
   });
   const breakLock = breakLockUntil ? <BreakLockScreen lockUntil={breakLockUntil} t={t} /> : null;
+  // The Quiet space player lives outside the page content, so leaving the Quiet space tab doesn't
+  // stop the music. It renders nothing until a student starts something.
+  const quietPlayer = <QuietPlayer t={t} />;
+  // Connecting a parent is the first thing a signed-in student is asked, once. It needs a real
+  // account, so it only shows with Supabase configured, and never over the profile-setup flow or
+  // a screen break.
+  const [parentPromptDone, setParentPromptDone] = useState(false);
+  const parentPromptStudent = supabaseConfigured && signedIn && authRole === "student" && !mentorOpen && !parentOpen
+    ? authUserId
+    : null;
+  const parentPrompt = parentPromptStudent && !parentPromptDone && !breakLockUntil && !parentPromptAnswered(parentPromptStudent)
+    ? <ParentConnectPrompt studentId={parentPromptStudent} onDone={() => setParentPromptDone(true)} t={t} />
+    : null;
 
   const registerForSession = async (sessionId) => {
     if (registeredSessionIds.includes(sessionId)) return;
@@ -866,6 +926,8 @@ const App = () => {
             setTextScale={setTextScale}
             appearance={appearance}
             setAppearance={setAppearance}
+            contrast={contrast}
+            setContrast={setContrast}
             lowSensory={lowSensory}
             setLowSensory={setLowSensory}
             language={studentLanguage}
@@ -898,6 +960,8 @@ const App = () => {
               setTextScale={setTextScale}
               appearance={appearance}
               setAppearance={setAppearance}
+              contrast={contrast}
+              setContrast={setContrast}
               lowSensory={lowSensory}
               setLowSensory={setLowSensory}
               language={studentLanguage}
@@ -918,6 +982,7 @@ const App = () => {
       <div className={classNames("app page-ready", `theme-${appearance}`)} style={{ "--text-scale": textScale }}>
         <StudentSubjectsPage selectedSubjects={preferredSubjects} onContinue={savePreferredSubjects} t={t} />
         {breakLock}
+        {quietPlayer}
       </div>
     );
   }
@@ -931,10 +996,12 @@ const App = () => {
           existingProfile={studentProfile || { email: studentEmail, name: studentName }}
           handwritingPrompt
           t={t}
+          onHandwriting={(next) => setStudentProfile((current) => ({ ...(current || {}), ...next }))}
           onBack={() => setHandwritingPromptOpen(false)}
           onComplete={(profile) => { setStudentProfile(profile); setHandwritingPromptOpen(false); }}
         />
         {breakLock}
+        {quietPlayer}
       </div>
     );
   }
@@ -974,6 +1041,7 @@ const App = () => {
           studentId={authUserId}
           existingProfile={studentProfile}
           t={t}
+          onHandwriting={(next) => setStudentProfile((current) => ({ ...(current || {}), ...next }))}
           onBack={() => setProfileOpen(false)}
           onComplete={(profile) => {
             setStudentProfile(profile);
@@ -982,6 +1050,7 @@ const App = () => {
           }}
         />
         {breakLock}
+        {quietPlayer}
       </div>
     );
   }
@@ -1046,6 +1115,8 @@ const App = () => {
             setTextScale={setTextScale}
             appearance={appearance}
             setAppearance={setAppearance}
+            contrast={contrast}
+            setContrast={setContrast}
             lowSensory={lowSensory}
             setLowSensory={setLowSensory}
             language={studentLanguage}
@@ -1075,6 +1146,7 @@ const App = () => {
             />
           ),
           leaderboard: <LeaderboardPage signedIn={signedIn} studentName={studentName} t={t} />,
+          worksheets: <MotorWorksheetsPage handwritingType={studentProfile?.handwritingType} t={t} />,
           mindful: <ErrorBoundary name="Mindful Corner" t={t} onClose={() => goToTab("home")}><MindfulCorner studentId={studentEmail} accountId={supabaseConfigured && authRole === "student" ? authUserId : null} signedIn={signedIn} onSignIn={() => setLoginOpen(true)} t={t} onAward={() => setMindfulVersion((version) => version + 1)} onClose={() => goToTab("home")} /></ErrorBoundary>,
           relax: <RelaxationRoom onBack={() => goToTab("home")} t={t} />,
           sessions: (
@@ -1209,6 +1281,8 @@ const App = () => {
       )}
       {toast && <div className="toast" role="status"><CheckCircle2 size={18} /> {toast}<button type="button" className="toast-close" onClick={() => setToast("")} aria-label={t("close")}><X size={16} /></button></div>}
       {breakLock}
+        {quietPlayer}
+        {parentPrompt}
     </div>
   );
 };

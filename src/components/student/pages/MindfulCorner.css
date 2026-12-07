@@ -23,6 +23,18 @@
 .mc-primary { display:inline-flex; min-height:46px; align-items:center; gap:8px; margin-top:18px; padding:10px 18px; border:0; border-radius:8px; background:var(--mc-accent); color:#fff!important; font-weight:600; }
 .mc-primary:hover { filter:brightness(1.08); }
 .mc-latest-note { max-width:960px; margin:0 auto 20px; padding:10px 14px; border-left:3px solid var(--mc-accent); background:var(--mc-surface); color:var(--mc-muted); line-height:1.5; }
+/* Games timer: 5 minutes of play, then a 15-minute rest (gamesPlan in breakTimer.js). */
+.mc-play-timer { display:inline-flex; align-items:center; gap:6px; padding:1px 10px; border:1px solid var(--mc-line); border-radius:999px; background:var(--mc-surface); }
+.mc-play-timer strong { color:var(--mc-ink); font-variant-numeric:tabular-nums; }
+.mc-play-timer-low { border-color:var(--mc-accent); color:var(--mc-accent); }
+.mc-play-timer-low strong { color:var(--mc-accent); }
+.mc-games-break { padding:28px; border:1px solid var(--mc-line); border-radius:10px; background:var(--mc-surface); }
+.mc-games-break .mc-games-break-count { display:flex; align-items:baseline; gap:10px; margin-top:20px; color:var(--mc-muted); }
+.mc-games-break-count strong { color:var(--mc-accent); font-size:calc(2.1em * var(--text-scale, 1)); font-variant-numeric:tabular-nums; line-height:1; }
+.mc-games-break-tip { display:flex; gap:12px; max-width:620px; margin-top:18px; padding:14px; border-left:3px solid var(--mc-accent); background:var(--mc-bg); }
+.mc-games-break-tip-icon { display:inline-flex; align-items:flex-start; color:var(--mc-accent); }
+.mc-games-break-tip-label { display:block; margin-bottom:4px; color:var(--mc-muted); font-size:.85em; font-weight:600; letter-spacing:.04em; text-transform:uppercase; }
+.mc-games-break-tip p { margin:0; color:var(--mc-ink); }
 .mc-activity-section { max-width:960px; margin:0 auto; }
 .mc-section-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
 .mc-filters { display:flex; flex-wrap:wrap; gap:6px; }
@@ -34,7 +46,9 @@
 .mc-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:0; padding:0; list-style:none; }
 .mc-card { display:flex; width:100%; height:100%; align-items:flex-start; gap:14px; padding:16px; border:1px solid var(--mc-line); border-radius:10px; background:var(--mc-surface); text-align:left; }
 .mc-card:hover { border-color:var(--mc-accent); background:var(--mc-soft); }
-.mc-card-icon { flex:none; font-size:calc(26px * var(--text-scale, 1)); line-height:1.1; }
+/* A square box with room to spare: the emoji glyph is wider than its em, and the theme's round
+   badge would otherwise cut its corners off. Sized in em so it follows the text-size setting. */
+.mc-card-icon { display:grid; width:1.9em; height:1.9em; flex:none; place-items:center; font-size:calc(26px * var(--text-scale, 1)); line-height:1; }
 .mc-card-copy { display:grid; gap:3px; }
 .mc-card-copy strong { font-size:1.02em; font-weight:650; }
 .mc-card-copy small { color:var(--mc-muted); font-size:.9em; line-height:1.45; }
@@ -67,9 +81,22 @@
 .mc-game-footer>span[aria-live] { flex:1; color:var(--mc-muted); text-align:left; }
 .mc-kind-note { width:100%; color:var(--mc-muted); font-size:.84em; text-align:center; }
 
-.mc-breath-orb { display:grid; width:160px; height:160px; place-items:center; margin:20px auto; border:8px solid #d8e6e1; border-radius:50%; background:#eaf2ea; color:#648b74; font-size:calc(65px * var(--text-scale, 1)); transition:transform 5s ease,background-color 5s ease; }
-.mc-breath-orb.grow { transform:scale(1.16); background:#e0ebf3; }
-.mc-breath-orb.shrink { transform:scale(.9); background:#eaf2ea; }
+/* The orb's colour says which phase you are in, so it works with animation switched off too. */
+.mc-breath-orb { display:grid; width:160px; height:160px; place-items:center; margin:20px auto; border:8px solid #d8e6e1; border-radius:50%; background:#eaf2ea; color:#648b74; font-size:calc(65px * var(--text-scale, 1)); transition:transform 2.5s ease,background-color 1.2s ease,border-color 1.2s ease,color 1.2s ease; }
+.mc-breath-orb.phase-rest { border-color:#d8e6e1; background:#eaf2ea; color:#648b74; }
+.mc-breath-orb.phase-in { border-color:#7fb4dd; background:#d3e7f7; color:#1d4f78; }
+.mc-breath-orb.phase-hold { border-color:#e3b765; background:#fbeccd; color:#7a5312; }
+.mc-breath-orb.phase-out { border-color:#7cc49a; background:#d6efdf; color:#1f5c3b; }
+.mc-breath-orb.grow { transform:scale(1.16); }
+.mc-breath-orb.shrink { transform:scale(.9); }
+.mc-breath-settings { display:grid; gap:14px; max-width:420px; margin:18px auto 0; }
+.mc-breath-pace { display:flex; flex-wrap:wrap; gap:8px; margin:0; padding:0; border:0; }
+.mc-breath-pace legend { width:100%; margin-bottom:7px; padding:0; color:var(--mc-muted); font-size:calc(13px * var(--text-scale, 1)); font-weight:700; }
+.mc-breath-pace button { flex:1; min-width:84px; padding:9px 12px; border:2px solid var(--mc-line); border-radius:999px; background:var(--mc-surface); color:var(--mc-ink); font-weight:700; }
+.mc-breath-pace button.active { background:var(--mc-accent); color:var(--mc-surface); }
+.mc-breath-hold { display:grid; gap:6px; color:var(--mc-muted); font-size:calc(13px * var(--text-scale, 1)); font-weight:700; }
+.mc-breath-hold input { width:100%; accent-color:var(--mc-accent); }
+.mc-breath-hold output { color:var(--mc-ink); font-weight:600; }
 
 .mc-garden-board { display:grid; grid-template-columns:repeat(4,minmax(48px,1fr)); max-width:550px!important; min-height:220px; margin:16px auto!important; padding:14px; border:1px solid var(--mc-line); border-radius:8px; background:#ecf2e9; }
 .mc-garden-board.scene-beach { background:#f6eed8; }
@@ -95,15 +122,14 @@ html[data-low-sensory="true"] .mindful-corner * { animation:none!important; tran
   .mc-play-area { min-height:260px; padding:16px 0; }
   .mc-controls button { min-height:44px; }
   .mc-settings { top:65px; right:10px; }
+  .mc-play-timer-label { display:none; }
+  .mc-games-break { padding:18px; }
 }
 
 /* App dark mode. High contrast keeps its own light palette on purpose. */
 .theme-dark .mindful-corner.theme-calm { --mc-bg:#111b1f; --mc-surface:#1a292d; --mc-ink:#e8f2f2; --mc-muted:#a6b9bb; --mc-accent:#6fd3c0; --mc-soft:#22363a; --mc-line:#34484c; }
-.theme-dark .mindful-corner.theme-colorful { --mc-bg:#18141f; --mc-surface:#231d2d; --mc-ink:#eee8f5; --mc-muted:#bdb2cc; --mc-accent:#c3a2e6; --mc-soft:#2e2639; --mc-line:#40364d; }
-.theme-dark .mindful-corner:not(.theme-high-contrast) :is(.mc-primary,.mc-filters button.active) { color:#111b1f!important; }
 .theme-dark .mindful-corner:not(.theme-high-contrast) :is(button,input,select,textarea) { color:var(--mc-ink); }
-.theme-dark .mindful-corner:not(.theme-high-contrast) .mc-breath-orb,.theme-dark .mindful-corner:not(.theme-high-contrast) .mc-breath-orb.shrink { border-color:#2c4744; background:#1f3533; color:#9fd8b5; }
-.theme-dark .mindful-corner:not(.theme-high-contrast) .mc-breath-orb.grow { background:#203447; }
+.theme-dark .mindful-corner:not(.theme-high-contrast) .mc-breath-orb.phase-rest { border-color:#2c4744; background:#1f3533; color:#9fd8b5; }
 .theme-dark .mindful-corner:not(.theme-high-contrast) .mc-garden-board { background:#1d3027; }
 .theme-dark .mindful-corner:not(.theme-high-contrast) .mc-garden-board.scene-beach { background:#352f20; }
 .theme-dark .mindful-corner:not(.theme-high-contrast) .mc-garden-board.scene-sky { background:#1c2e3a; }

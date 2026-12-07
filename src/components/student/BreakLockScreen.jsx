@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Apple, Eye, Footprints, GlassWater, PersonStanding, Smile, Sun, Wind } from "lucide-react";
-import { BREAK_MS, breakStorageKey, readBreakState, tickBreakTimer } from "../../breakTimer";
+import { BREAK_MS, breakStorageKey, readBreakState, sitePlan, tickBreakTimer } from "../../breakTimer";
 import { stopSpeaking } from "./flow/readAloud";
 import "./BreakLockScreen.css";
 
@@ -13,7 +13,8 @@ const INACTIVE_MS = 5 * 60 * 1000;
 const PERMISSION_ASKED_KEY = "cognibridge_break_notify_asked";
 const ACTIVITY_EVENTS = ["pointerdown", "keydown", "touchstart", "scroll", "mousemove"];
 
-const tips = [
+// Shared with the games break in the Mindful Corner, which shows the same ideas in its own card.
+export const breakTips = [
   { key: "breakTipWalk", Icon: Footprints },
   { key: "breakTipWater", Icon: GlassWater },
   { key: "breakTipStretch", Icon: PersonStanding },
@@ -24,6 +25,14 @@ const tips = [
   { key: "breakTipFamily", Icon: Smile },
 ];
 
+// The site break names its own toasts and notification; a plan without notify keys stays silent.
+const siteNotices = {
+  soon: "breakSoonToast",
+  over: "breakOverToast",
+  notifyTitle: "breakNotifyTitle",
+  notifyBody: "breakNotifyBody",
+};
+
 function askNotificationPermission() {
   try {
     if (!("Notification" in window) || Notification.permission !== "default") return;
@@ -33,17 +42,19 @@ function askNotificationPermission() {
   } catch { /* Notifications are optional; the lock screen still appears. */ }
 }
 
-function sendBreakNotification(t) {
+function sendBreakNotification(t, notices) {
   try {
+    if (!notices.notifyTitle) return;
     if (!("Notification" in window) || Notification.permission !== "granted") return;
     // The tag stops two open tabs from stacking two notifications.
-    new Notification(t("breakNotifyTitle"), { body: t("breakNotifyBody"), tag: "cognibridge-break" });
+    new Notification(t(notices.notifyTitle), { body: t(notices.notifyBody), tag: "cognibridge-break" });
   } catch { /* Some mobile browsers only allow notifications from a service worker. */ }
 }
 
-// Counts a signed-in student's on-screen time across every page and tab, warns two minutes ahead,
-// sends a notification at 30 minutes and returns when the 5-minute break ends (0 when unlocked).
-export function useBreakTimer({ studentKey, enabled, t, onNotice }) {
+// Counts a signed-in student's on-screen time across every page and tab, warns before the break is
+// due and returns when the break ends (0 when unlocked). The default plan is the site-wide one in
+// breakTimer.js; the Mindful Corner passes the shorter games plan to run its own timer alongside it.
+export function useBreakTimer({ studentKey, enabled, t, onNotice, plan = sitePlan, notices = siteNotices }) {
   const [lockUntil, setLockUntil] = useState(0);
   const latest = useRef({ t, onNotice });
   latest.current = { t, onNotice };
@@ -58,7 +69,7 @@ export function useBreakTimer({ studentKey, enabled, t, onNotice }) {
     let unlockTimer = 0;
     const apply = (until) => {
       const locked = until > Date.now();
-      if (wasLocked && !locked) latest.current.onNotice(latest.current.t("breakOverToast"));
+      if (wasLocked && !locked) latest.current.onNotice(latest.current.t(notices.over));
       wasLocked = locked;
       setLockUntil(locked ? until : 0);
       window.clearTimeout(unlockTimer);
@@ -68,19 +79,19 @@ export function useBreakTimer({ studentKey, enabled, t, onNotice }) {
     function tick() {
       const now = Date.now();
       const visible = document.visibilityState === "visible" && now - lastInteraction < INACTIVE_MS;
-      const result = tickBreakTimer(studentKey, { visible, now });
-      if (result.event === "warning") latest.current.onNotice(latest.current.t("breakSoonToast"));
-      if (result.event === "lockStarted") sendBreakNotification(latest.current.t);
+      const result = tickBreakTimer(studentKey, { visible, now, plan });
+      if (result.event === "warning") latest.current.onNotice(latest.current.t(notices.soon));
+      if (result.event === "lockStarted") sendBreakNotification(latest.current.t, notices);
       apply(result.lockUntil);
     }
     const interact = () => { lastInteraction = Date.now(); };
     const askOnce = () => {
       window.removeEventListener("pointerdown", askOnce);
-      askNotificationPermission();
+      if (notices.notifyTitle) askNotificationPermission();
     };
     const visibility = () => { if (document.visibilityState === "visible") interact(); tick(); };
     // Another tab started or finished the break.
-    const storage = (event) => { if (event.key === breakStorageKey(studentKey)) apply(readBreakState(studentKey).lockUntil); };
+    const storage = (event) => { if (event.key === breakStorageKey(studentKey, plan)) apply(readBreakState(studentKey, Date.now(), plan).lockUntil); };
 
     tick();
     const interval = window.setInterval(tick, TICK_MS);
@@ -96,7 +107,7 @@ export function useBreakTimer({ studentKey, enabled, t, onNotice }) {
       window.removeEventListener("storage", storage);
       document.removeEventListener("visibilitychange", visibility);
     };
-  }, [enabled, studentKey]);
+  }, [enabled, studentKey, plan.prefix]);
 
   return lockUntil;
 }
@@ -136,8 +147,8 @@ export function BreakLockScreen({ lockUntil, t }) {
   const remaining = Math.max(0, lockUntil - now);
   const progress = Math.min(1, 1 - remaining / BREAK_MS);
   // Start on a different idea each break, then show a new one every 30 seconds.
-  const tipIndex = (Math.floor(lockUntil / 1000) + Math.floor((BREAK_MS - remaining) / TIP_MS) + skipped) % tips.length;
-  const { key: tipKey, Icon: TipIcon } = tips[tipIndex];
+  const tipIndex = (Math.floor(lockUntil / 1000) + Math.floor((BREAK_MS - remaining) / TIP_MS) + skipped) % breakTips.length;
+  const { key: tipKey, Icon: TipIcon } = breakTips[tipIndex];
   const radius = 54;
   const circumference = 2 * Math.PI * radius;
 
