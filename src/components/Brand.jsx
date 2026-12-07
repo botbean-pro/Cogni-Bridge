@@ -28,13 +28,19 @@ export function LogoImage({ size = 28 }) {
     ? <img src={logoWithoutText} alt="" width={size} height={size} onError={() => setHasLogo(false)} />
     : <Sparkles size={size} aria-hidden="true" />;
 }
+// The loading logo: cut corner to corner into four triangles that fly in from the top, left, right
+// and bottom. The whole logo fades in over them at the end, so no seam shows where they meet.
+const introPieces = ["top", "left", "right", "bottom"];
+
 export function AnimatedLogo() {
   return (
     <div className="intro-mark" aria-hidden="true">
-      <span className="intro-half intro-left">
-        <img src={logoWithoutText} alt="" width={140} height={140} />
-      </span>
-      <span className="intro-half intro-right">
+      {introPieces.map((side) => (
+        <span key={side} className={`intro-piece intro-${side}`}>
+          <img src={logoWithoutText} alt="" width={140} height={140} />
+        </span>
+      ))}
+      <span className="intro-piece intro-whole">
         <img src={logoWithoutText} alt="" width={140} height={140} />
       </span>
     </div>
