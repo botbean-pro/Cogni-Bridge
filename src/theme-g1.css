@@ -641,6 +641,9 @@ input:not([type]), .profile-details-form input:not([type="file"]) {
 .ai-header-icon img { width:100%; height:100%; }
 .ai-message .message-avatar, .ai-message.assistant .message-avatar { background:#fff !important; border:2px solid var(--edge); box-shadow:none !important; overflow:hidden; }
 .message-avatar img { width:100%; height:100%; }
+/* the two halves of the intro mark overlap by a pixel so the opaque tile has no hairline seam */
+.intro-left { clip-path:inset(0 calc(50% - 1px) 0 0); }
+.intro-right { clip-path:inset(0 0 0 calc(50% - 1px)); }
 
 /* ---------- Parent and mentor chat (WhatsApp-style): same outlines, bubbles and pills as the rest ---------- */
 .wa-shell, .theme-dark .wa-shell { --wa-accent:var(--teal); --wa-chat-bg:var(--canvas); --wa-dots:transparent; --wa-meta:var(--ink-soft); --wa-tick:var(--teal); --wa-chip:var(--surface); --wa-theirs:var(--surface); --wa-mine:var(--mint); --wa-mine-text:#172629; border:2px solid var(--card-bd); border-radius:var(--r-l); box-shadow:none; }
