@@ -416,6 +416,9 @@ async function callOpenRouter(messages, task, language, maxTokens = MAX_RESPONSE
     body: JSON.stringify({
       model,
       max_tokens: Math.max(1, Math.min(MAX_RESPONSE_TOKENS, maxTokens)),
+      // A reasoning model can spend the whole token budget thinking and return no answer at all
+      // (a study pack used all 2000 tokens on reasoning), so every task asks for the answer directly.
+      reasoning: { enabled: false },
       messages: [{ role: "system", content: systemPrompt }, ...messages],
     }),
   });
@@ -614,7 +617,12 @@ export default async function handler(request, response) {
     }
 
     const content = data.choices?.[0]?.message?.content;
-    if (!content) return reply(response, 200, { content: "The AI provider returned an empty response." });
+    if (!content) {
+      // Only a chat reply can show this text; the other tasks' pages expect their own JSON shape.
+      if (task === "chat") return reply(response, 200, { content: "The AI provider returned an empty response." });
+      console.error(`Cogni-Flow ${task} reply was empty (finish_reason: ${data.choices?.[0]?.finish_reason}).`);
+      return reply(response, 502, { error: "The AI provider returned an empty response. Please try again." });
+    }
 
     if (task === "chat") {
       const latestUserMessage = messages.filter((message) => message.role === "user").at(-1);

@@ -78,7 +78,10 @@ export async function askLearningAssistant(conversation, task = "chat", language
   }
 
   if (task === "audio") return data.script;
-  if (task === "document") return data.studyPack;
+  if (task === "document") {
+    if (!data.studyPack) throw Object.assign(new Error("No study pack was returned."), { messageKey: "flowRequestError" });
+    return data.studyPack;
+  }
   return task === "chat"
     ? {
       content: data.content,
