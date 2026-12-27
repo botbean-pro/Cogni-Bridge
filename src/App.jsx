@@ -10,6 +10,7 @@ import { StudentPage } from "./components/student/StudentPage";
 import { LeaderboardPage } from "./components/student/pages/LeaderboardPage";
 import { SettingsPage } from "./components/student/pages/SettingsPage";
 import { SensoryTrackerPage } from "./components/student/pages/SensoryTrackerPage";
+import { SkillsCheckPage } from "./components/student/pages/SkillsCheckPage";
 import { clearDemoStudentCheckins } from "./studentSensory";
 import { loadStudentPrivateSessions } from "./privateSessions";
 import { readStudentActivities, recordStudentAttendance } from "./studentActivity";
@@ -60,6 +61,9 @@ const readPreferredSubjects = (email) => {
     return [];
   }
 };
+
+// The skills check is an unproven demo, so the live app (a production build with Supabase) never shows it.
+const skillsCheckEnabled = !supabaseConfigured || import.meta.env.DEV;
 
 const App = () => {
   useImmersiveEffects();
@@ -574,7 +578,7 @@ const App = () => {
     const path = normalizePath(location.pathname);
     const isAccountFlow = path === accountPaths.createAccount || path === accountPaths.profileSetup;
     const studentOnly = !signedIn && ["study", "settings", "messages"].includes(activeTab);
-    const gated = studentOnly || (activeTab === "sensory" && !sensoryTrackerEnabled) || (activeTab === "careers" && !(signedIn && isGrade12));
+    const gated = studentOnly || (activeTab === "sensory" && !sensoryTrackerEnabled) || (activeTab === "careers" && !(signedIn && isGrade12)) || (activeTab === "skills" && !skillsCheckEnabled);
     const unknown = !route.tab && !isAccountFlow && path !== "/";
     if (gated || unknown) navigate("/", { replace: true });
   }, [authSettled, mentorOpen, parentOpen, location.pathname, sensoryTrackerEnabled, signedIn, isGrade12]);
@@ -1248,6 +1252,7 @@ const App = () => {
               t={t}
             />
           ),
+          skills: skillsCheckEnabled ? <SkillsCheckPage t={t} /> : null,
           sensory: sensoryTrackerEnabled ? (
             <SensoryTrackerPage
               key={supabaseConfigured ? authUserId : studentEmail}

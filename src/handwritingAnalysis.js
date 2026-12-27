@@ -190,11 +190,10 @@ export const analyzeHandwritingSample = async (dataUrl) => {
 
 // Sends only the writing, cropped with a margin and scaled to fill the frame, so a phone photo of a whole desk
 // doesn't look "open" just because the writing is small in it.
-const cropForUpload = (image, box) => {
-  const margin = 0.06 * Math.max(box.right - box.left, box.bottom - box.top);
-  const left = Math.max(0, box.left - margin);
+const cropForUpload = (image, box, margin = 0.06 * Math.max(box.right - box.left, box.bottom - box.top), sideMargin = margin) => {
+  const left = Math.max(0, box.left - sideMargin);
   const top = Math.max(0, box.top - margin);
-  const width = Math.min(image.width, box.right + margin) - left;
+  const width = Math.min(image.width, box.right + sideMargin) - left;
   const height = Math.min(image.height, box.bottom + margin) - top;
   const scale = Math.min(2, 1280 / Math.max(width, height));
   const canvas = canvasFor(width * scale, height * scale);
@@ -229,4 +228,34 @@ export const classifyHandwritingSample = async (dataUrl) => {
   const keys = response.ok && resultForType(data.type);
   if (!keys) return result;
   return { ...result, type: data.type, ...keys, features: data.features, source: "ai" };
+};
+
+// For the skills check's dictation page: the cropped photo, what each AI saw in it (api/spelling.js, left empty when
+// they can't be used, so the adult marks the words from the photo) and the two neatness signs that make sense for a
+// list of words. `neat` is null when the letters are joined up, too few or Hindi, which the limits weren't set for.
+export const readDictationPhoto = async (url, { language, count }) => {
+  const image = await loadImage(url);
+  const writing = findWriting(image);
+  // findWriting ignores very wide marks, which can be a long joined-up word, so leave room for one on every side.
+  const photo = cropForUpload(image, writing.box, (writing.box.bottom - writing.box.top) / 4, (writing.box.right - writing.box.left) / 2);
+  let neat = null;
+  if (language === "English") {
+    const metrics = measureMarks(cropMarks(image, writing));
+    const signs = signsFromMetrics(metrics);
+    if (hasEnoughWriting(metrics) && !signs.includes("joined")) neat = signs.filter((sign) => sign === "size" || sign === "baseline");
+  }
+  let readings = [], signedOut = false;
+  try {
+    const response = await fetchWithAuth("/api/spelling", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image: photo, language, count }),
+    });
+    signedOut = response.status === 401;
+    const data = await response.json();
+    if (response.ok && Array.isArray(data.readings)) readings = data.readings;
+  } catch (error) {
+    console.error("Skills check: the photo couldn't be read", error);
+  }
+  return { photo, readings, neat, signedOut };
 };

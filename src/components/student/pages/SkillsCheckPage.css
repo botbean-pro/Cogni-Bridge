@@ -1,0 +1,100 @@
+/* Skills check (/skills-check). Surfaces and text use the theme variables, so light and dark both work.
+   The app's global pill rule (:not(#_)) outranks class selectors, hence !important on the few buttons that
+   aren't pills. */
+.sk-page { display:grid; width:min(100%, 860px); gap:18px; margin:0 auto; padding:28px 20px calc(40px + var(--rail-h, 0px)); }
+.sk-page header { display:grid; gap:8px; outline:none; }
+.sk-page :is(h1, h2, h3, h4, p, ul) { margin:0; }
+.sk-page h1 { font-size:calc(clamp(28px, 4vw, 38px) * var(--text-scale, 1)); }
+.sk-page p, .sk-page li { font-size:calc(15px * var(--text-scale, 1)); line-height:1.55; }
+.sk-card { display:grid; min-width:0; gap:18px; padding:clamp(16px, 3vw, 28px); border:2px solid var(--card-bd); border-radius:var(--r-l); background:var(--surface); color:var(--text); }
+.sk-card > :is(.primary-btn, .secondary-btn), .sk-task > .primary-btn { justify-self:start; }
+.sk-page :is(.primary-btn, .secondary-btn) { display:inline-flex; min-height:46px; align-items:center; justify-content:center; gap:8px; padding:8px 20px; font-size:calc(15px * var(--text-scale, 1)); }
+
+.sk-page fieldset { display:grid; min-width:0; gap:4px; margin:0; padding:12px 14px; border:1px solid var(--line); border-radius:var(--r-m); }
+.sk-page legend { padding:0 6px; font-weight:700; }
+.sk-check { display:flex; min-height:40px; align-items:center; gap:10px; cursor:pointer; }
+.sk-check input, .sk-answer-row input, .sk-marking input { width:20px; height:20px; flex:none; margin:0; accent-color:var(--teal-fill); }
+.sk-languages { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; }
+.sk-class { display:flex; align-items:center; gap:12px; font-weight:700; }
+.sk-class select { width:auto; min-width:88px; min-height:44px; }
+.sk-samples { display:grid; gap:8px; padding-top:18px; border-top:1px solid var(--line); }
+.sk-samples > div, .sk-actions { display:flex; flex-wrap:wrap; gap:12px; }
+
+.sk-task { display:grid; min-width:0; gap:18px; }
+.sk-task-intro { gap:14px; }
+.sk-progress { display:flex; align-items:center; gap:12px; color:var(--muted); }
+.sk-progress progress { width:min(220px, 50%); height:8px; accent-color:var(--teal-fill); }
+.sk-word { padding:28px 0; font-size:calc(clamp(40px, 9vw, 64px) * var(--text-scale, 1)) !important; font-weight:600; line-height:1.4 !important; text-align:center; }
+.sk-prompt { font-size:calc(24px * var(--text-scale, 1)) !important; font-weight:700; text-align:center; }
+.sk-choices { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:16px; }
+.sk-page .sk-choices button { min-height:64px; font-size:calc(19px * var(--text-scale, 1)); }
+.sk-page .sk-numbers button { min-height:88px; font-size:calc(34px * var(--text-scale, 1)); font-variant-numeric:tabular-nums; }
+.sk-listen { display:grid; justify-items:start; gap:8px; padding-top:14px; border-top:1px solid var(--line); }
+.sk-listen small { color:var(--muted); font-size:calc(13px * var(--text-scale, 1)); }
+.sk-error { color:var(--text); font-weight:700; }
+
+/* Stays in view while a long passage scrolls, so Stop is always reachable. */
+.sk-task-bar { position:sticky; z-index:2; top:0; display:flex; flex-wrap:wrap; min-height:64px; align-items:center; justify-content:space-between; gap:10px 16px; padding:8px 0; border-bottom:1px solid var(--line); background:var(--surface); }
+.sk-passage { display:flex; flex-wrap:wrap; gap:4px 2px; line-height:1.55; }
+.sk-naming { display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:6px; }
+.sk-page .sk-naming .sk-mark { min-height:52px; font-size:calc(30px * var(--text-scale, 1)); }
+.sk-page .sk-naming-set { display:flex; flex-wrap:wrap; gap:8px 28px; font-size:calc(38px * var(--text-scale, 1)); font-weight:600; }
+.sk-page .sk-mark { min-height:44px; padding:4px 7px; border:0; border-radius:var(--r-s) !important; background:transparent; color:var(--text); font-size:calc(22px * var(--text-scale, 1)); font-weight:500; line-height:1.5; box-shadow:none !important; opacity:1; cursor:pointer; }
+.sk-page .sk-mark:hover { background:var(--surface-2); transform:none !important; }
+.sk-page .sk-mark.is-missed { background:color-mix(in srgb, var(--warm) 28%, var(--surface)); text-decoration:line-through; text-decoration-thickness:2px; }
+.sk-page .sk-mark.is-unread { color:var(--muted); }
+
+/* Matching sounds: the word's own picture on top, three to choose from below. */
+.sk-page .sk-picture { display:grid; min-width:0; justify-items:center; align-content:center; gap:4px; color:var(--text); font-size:calc(56px * var(--text-scale, 1)); line-height:1.2; }
+.sk-picture small { font-size:calc(16px * var(--text-scale, 1)); font-weight:600; }
+.sk-pictures { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:14px; }
+.sk-page .sk-pictures .sk-picture { min-height:128px; padding:8px; border:2px solid var(--card-bd); border-radius:var(--r-m) !important; background:var(--canvas); box-shadow:none !important; opacity:1; cursor:pointer; }
+
+/* Dictation: the list the adult reads out, then the same words to mark beside the photo of the page. */
+.sk-page :is(.sk-dictation, .sk-marking ol) { display:grid; margin:0; padding-left:32px; font-size:calc(18px * var(--text-scale, 1)); }
+.sk-dictation { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px 48px; }
+.sk-dictation li::marker, .sk-marking li::marker { color:var(--muted); }
+.sk-dictation strong { display:inline-block; min-width:9ch; }
+.sk-page .sk-dictation button { min-width:44px; min-height:44px; padding:0 12px; vertical-align:middle; }
+.sk-small { color:var(--muted); font-size:calc(13px * var(--text-scale, 1)); }
+.sk-marking { display:grid; gap:20px; }
+.sk-marking.has-photo { grid-template-columns:repeat(2, minmax(0, 1fr)); align-items:start; }
+.sk-marking img { position:sticky; top:12px; width:100%; max-height:78vh; border:1px solid var(--line); border-radius:var(--r-m); object-fit:contain; }
+.sk-marking li { padding:8px 10px; border-bottom:1px solid var(--line); }
+.sk-marking li.is-open { border-radius:var(--r-s); background:color-mix(in srgb, var(--gold) 16%, var(--surface)); }
+.sk-marking li p { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 14px; }
+.sk-marking li strong { font-size:calc(19px * var(--text-scale, 1)); }
+.sk-marking li em { font-style:normal; font-weight:700; }
+.sk-marking li div { display:flex; flex-wrap:wrap; gap:0 24px; }
+.sk-marking label { display:flex; min-height:44px; align-items:center; gap:8px; font-size:calc(15px * var(--text-scale, 1)); cursor:pointer; }
+
+.sk-answer-row { display:grid; grid-template-columns:minmax(80px, 1fr) repeat(3, auto); align-items:center; gap:4px 16px; }
+.sk-answer-row label { display:flex; min-height:44px; align-items:center; gap:6px; cursor:pointer; }
+
+.sk-areas { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px; }
+.sk-area { display:grid; min-width:0; align-content:start; gap:10px; padding:16px 18px; border:1px solid var(--line); border-top:6px solid var(--teal); border-radius:var(--r-m); }
+.sk-area.is-recheck { border-top-color:var(--gold); }
+.sk-area.is-refer { border-top-color:var(--warm); }
+.sk-level { display:flex; align-items:center; gap:8px; font-weight:700; }
+.sk-level svg { flex:none; }
+.sk-area ul { padding-left:20px; }
+.sk-scores summary { display:list-item; width:fit-content; padding:10px 0; list-style:disclosure-closed inside; font-weight:700; cursor:pointer; }
+.sk-scores[open] summary { list-style-type:disclosure-open; }
+.sk-scores-scroll { overflow-x:auto; }
+.sk-scores table { width:100%; margin:8px 0 12px; border-collapse:collapse; font-size:calc(14px * var(--text-scale, 1)); }
+.sk-scores :is(th, td) { padding:8px 10px; border-bottom:1px solid var(--line); text-align:left; }
+.sk-scores th small { display:block; color:var(--muted); font-weight:500; }
+.sk-page .sk-quit { min-height:44px; justify-self:start; padding:0 6px; border:0; background:transparent; color:var(--muted); font-weight:600; text-decoration:underline; box-shadow:none; cursor:pointer; }
+
+@media (max-width: 640px) {
+  .sk-page { padding:18px 12px calc(28px + var(--rail-h, 0px)); }
+  .sk-languages, .sk-areas { grid-template-columns:minmax(0, 1fr); }
+  .sk-pictures { gap:8px; }
+  .sk-page .sk-pictures .sk-picture { min-height:108px; }
+  .sk-dictation, .sk-marking.has-photo { grid-template-columns:minmax(0, 1fr); }
+  .sk-marking img { position:static; max-height:60vh; }
+  .sk-answer-row { display:flex; flex-wrap:wrap; gap:0 16px; }
+  .sk-answer-row label { white-space:nowrap; }
+  .sk-answer-row > span { flex:1 0 100%; padding-top:6px; color:var(--muted); font-weight:600; }
+  .sk-samples button { width:100%; }
+}

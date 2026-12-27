@@ -18,6 +18,7 @@ const navigationLabels = {
   careers: "careerOptions",
   premium: "premiumFlow",
   relax: "quietSpaceTitle",
+  skills: "sk_title",
 };
 
 export const railLabel = (t, tab) => t(tab === "mindful" ? "mcTitle" : navigationLabels[tab] || tab);

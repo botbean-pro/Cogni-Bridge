@@ -16,6 +16,7 @@ export const studentTabPaths = {
   premium: "/premium-flow",
   settings: "/settings",
   messages: "/messages",
+  skills: "/skills-check",
 };
 
 export const accountPaths = {
