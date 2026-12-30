@@ -80,13 +80,14 @@ const load = (student) => {
     const [store, key] = placeFor(student);
     const saved = JSON.parse(store.getItem(key) || "null");
     scoreAnswers(saved.answers);
-    return { answers: saved.answers, writing: Array.isArray(saved.writing?.findings) ? saved.writing : null };
+    const writing = Array.isArray(saved.writing?.findings) ? saved.writing : null;
+    return { answers: saved.answers, writing, step: saved.step === "writing" && !writing ? "writing" : "results" };
   } catch {
     return null;
   }
 };
-// `writing` is the reply from api/graphology.js, or null. Answers given just before signing in move to the account,
-// because the handwriting part asks people to sign in halfway.
+// `writing` is the reply from api/graphology.js, or null. The handwriting part asks people to sign in halfway, so
+// answers given just before signing in move to the account, and `step` takes them back to that part.
 export const readPersonality = (student) => {
   const saved = load(student);
   if (saved || !student) return saved;

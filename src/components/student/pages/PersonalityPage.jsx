@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Camera } from "lucide-react";
 import { Link } from "react-router-dom";
-import { graphologyReady, readGraphologyPhoto } from "../../../handwritingAnalysis";
+import { graphologyMissing, readGraphologyPhoto } from "../../../handwritingAnalysis";
 import { answerKeys, askedLooks, clearPersonality, MAX_SCORE, MIN_SCORE, questions, readPersonality, sameAnswerThroughout, savePersonality, scoreAnswers, sortFindings } from "../../../personalityTest";
 import { studentTabPaths } from "../../../routes";
 import { TaskProgress } from "./skills/TaskParts";
@@ -52,16 +52,17 @@ function Ask({ name, none, value, onChange, t }) {
 const photoErrors = { short: "pe_short", signedOut: "pe_photoSignIn", limit: "pe_limit", failed: "pe_photoFailed" };
 
 function Writing({ signedIn, onSignIn, onDone, t }) {
-  const [ready, setReady] = useState(null);
+  // Shown as available until the server says otherwise: waiting for its answer left this box empty.
+  const [missing, setMissing] = useState(false);
   const [size, setSize] = useState("");
   const [pressure, setPressure] = useState("");
   const [reading, setReading] = useState(false);
   const [error, setError] = useState("");
   const fileRef = useRef(null);
-  const canStart = ready && signedIn;
+  const canStart = signedIn && !missing;
   useEffect(() => {
     let open = true;
-    graphologyReady().then((result) => { if (open) setReady(result); });
+    graphologyMissing().then((result) => { if (open) setMissing(result); });
     return () => { open = false; };
   }, []);
 
@@ -88,7 +89,7 @@ function Writing({ signedIn, onSignIn, onDone, t }) {
   return (
     <div className="sk-card">
       <h2>{t("pe_writing")}</h2>
-      {ready !== null && !canStart && <p role="status">{t(ready ? "pe_photoSignIn" : "pe_noBook")}</p>}
+      {!canStart && <p role="status">{t(missing ? "pe_noBook" : "pe_photoSignIn")}</p>}
       {canStart && (
         <>
           <ol className="pe-steps">
@@ -111,8 +112,8 @@ function Writing({ signedIn, onSignIn, onDone, t }) {
           <div className="sk-actions">
             {canStart && <input ref={fileRef} type="file" accept="image/*" onChange={readPhoto} hidden />}
             {canStart && <button type="button" className="primary-btn" onClick={() => fileRef.current?.click()}><Camera size={18} aria-hidden="true" /> {t("sk_photo")}</button>}
-            {ready && !signedIn && <button type="button" className="primary-btn" onClick={onSignIn}>{t("signIn")}</button>}
-            {ready !== null && <button type="button" className={ready ? "secondary-btn" : "primary-btn"} onClick={() => onDone(null)}>{t(ready ? "pe_skip" : "continue")}</button>}
+            {!signedIn && !missing && <button type="button" className="primary-btn" onClick={onSignIn}>{t("signIn")}</button>}
+            <button type="button" className={missing ? "primary-btn" : "secondary-btn"} onClick={() => onDone(null)}>{t(missing ? "continue" : "pe_skip")}</button>
           </div>
         )}
     </div>
@@ -199,14 +200,14 @@ function Results({ result, saved, skillsCheck, language, onAddWriting, onDelete,
 // someone without an account, and `skillsCheck` says whether that page is on.
 export function PersonalityPage({ student, signedIn, skillsCheck, onSignIn, language, t }) {
   const [result, setResult] = useState(() => readPersonality(student));
-  const [step, setStep] = useState(result ? "results" : "intro");
+  const [step, setStep] = useState(result?.step || "intro");
   const topRef = useRef(null);
   useEffect(() => {
     topRef.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0 });
   }, [step]);
 
-  const keep = (next, nextStep) => { savePersonality(student, next); setResult(next); setStep(nextStep); };
+  const keep = (next) => { savePersonality(student, next); setResult(next); setStep(next.step); };
   const remove = () => { clearPersonality(student); setResult(null); setStep("intro"); };
 
   return (
@@ -218,9 +219,9 @@ export function PersonalityPage({ student, signedIn, skillsCheck, onSignIn, lang
           <button type="button" className="primary-btn" onClick={() => setStep("questions")}>{t("sk_begin")}</button>
         </div>
       )}
-      {step === "questions" && <Questions onDone={(answers) => keep({ answers, writing: null }, "writing")} onCancel={() => setStep("intro")} t={t} />}
-      {step === "writing" && <Writing signedIn={signedIn} onSignIn={onSignIn} onDone={(writing) => keep({ ...result, writing: writing || result.writing }, "results")} t={t} />}
-      {step === "results" && <Results result={result} saved={Boolean(student)} skillsCheck={skillsCheck} language={language} onAddWriting={() => setStep("writing")} onDelete={remove} t={t} />}
+      {step === "questions" && <Questions onDone={(answers) => keep({ answers, writing: null, step: "writing" })} onCancel={() => setStep("intro")} t={t} />}
+      {step === "writing" && <Writing signedIn={signedIn} onSignIn={onSignIn} onDone={(writing) => keep({ ...result, writing: writing || result.writing, step: "results" })} t={t} />}
+      {step === "results" && <Results result={result} saved={Boolean(student)} skillsCheck={skillsCheck} language={language} onAddWriting={() => keep({ ...result, step: "writing" })} onDelete={remove} t={t} />}
     </div>
   );
 }

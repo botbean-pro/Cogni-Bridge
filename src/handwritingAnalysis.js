@@ -267,6 +267,8 @@ export const readDictationPhoto = async (url, { language, count }) => {
 
 // The book works from a full page of writing. The page asks for about 20 lines; with fewer than this it's guesswork.
 const MIN_LINES = 5;
+// Room for two pictures on a slow phone connection and the server's own 45 seconds for the AI.
+const UPLOAD_TIMEOUT_MS = 120_000;
 
 const measurePage = (box, { ink, ruled, pixels, width, height, scale }) => {
   const light = new Uint16Array(width * height);
@@ -294,6 +296,8 @@ export const readGraphologyPhoto = async (url, answers) => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ images: [sheet, closeUp], measured, ...answers, size: answers.size || sizeLook(size) }),
+      // The page has no buttons while it waits, so a connection that stalls has to end. Old browsers lack this and wait.
+      signal: AbortSignal.timeout?.(UPLOAD_TIMEOUT_MS),
     });
     data = await response.json();
   } catch (error) {
@@ -307,11 +311,13 @@ export const readGraphologyPhoto = async (url, answers) => {
   return { outcome: "read", writing: data };
 };
 
-// Whether the graphology book has been added on the server. False too when there is no server (`npm run dev`).
-export const graphologyReady = async () => {
+// Whether the server lacks the graphology book, or there is no server at all (`npm run dev` answers with a web page).
+// A connection that fails doesn't count: the person would be told this part is off when it isn't.
+export const graphologyMissing = async () => {
   try {
     const response = await fetch("/api/graphology");
-    return response.ok && (await response.json()).ready === true;
+    const data = await response.json().catch(() => null);
+    return data?.ready !== true;
   } catch {
     return false;
   }

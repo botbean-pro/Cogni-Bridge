@@ -1015,7 +1015,9 @@ const App = () => {
     );
   }
 
-  if (handwritingPromptOpen && signedIn) {
+  // Not during the personality test: it asks for a photo of handwriting too, and people would mix the two up. It opens
+  // on the next page instead.
+  if (handwritingPromptOpen && signedIn && activeTab !== "personality") {
     return (
       <div className={classNames("app page-ready", `theme-${appearance}`)} style={{ "--text-scale": textScale }}>
         <StudentProfileFlow

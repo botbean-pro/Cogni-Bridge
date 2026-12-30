@@ -104,7 +104,7 @@ Screens are in `student/pages/SkillsCheckPage.jsx` and `student/pages/skills/`. 
 - Rules with `skip` never leave the server. `uneven` looks only lead to a kind note, because someone who finds writing hard writes like that for other reasons; `harsh` ones are dropped. That is also why there is no "more" or "less" total per trait: it would lean towards the kind readings.
 - Studies haven't found that handwriting shows personality. Keep the `pe_evidence` line, never let the handwriting change a score, and don't feed it into careers, mentor views or the skills check.
 - The book says nothing about dyslexia, and this reading didn't notice a real dysgraphia sample, so the page points to the skills check instead. Don't add a dyslexia result here.
-- Results stay on the device: per student in localStorage (`cognibridge_personality:<user id>`), and for a visitor in sessionStorage until the tab closes. Signing in halfway moves a visitor's answers to their account. The photo isn't saved. All text is `pe_*` in `i18nPersonality.js`; the book's own words are shown in Hindi for Hindi and in English for the other languages.
+- Results stay on the device: per student in localStorage (`cognibridge_personality:<user id>`), and for a visitor in sessionStorage until the tab closes. Signing in halfway moves a visitor's answers to their account and brings them back to the handwriting part; `App.jsx` holds the first-run handwriting check-in until they leave this page, so the two photos don't get mixed up. The photo isn't saved. All text is `pe_*` in `i18nPersonality.js`; the book's own words are shown in Hindi for Hindi and in English for the other languages.
 
 ### Photo limit
 
