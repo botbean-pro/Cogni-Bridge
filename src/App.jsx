@@ -11,6 +11,7 @@ import { LeaderboardPage } from "./components/student/pages/LeaderboardPage";
 import { SettingsPage } from "./components/student/pages/SettingsPage";
 import { SensoryTrackerPage } from "./components/student/pages/SensoryTrackerPage";
 import { SkillsCheckPage } from "./components/student/pages/SkillsCheckPage";
+import { PersonalityPage } from "./components/student/pages/PersonalityPage";
 import { clearDemoStudentCheckins } from "./studentSensory";
 import { loadStudentPrivateSessions } from "./privateSessions";
 import { readStudentActivities, recordStudentAttendance } from "./studentActivity";
@@ -1168,6 +1169,7 @@ const App = () => {
               screenTimeDemoMode={!supabaseConfigured}
               onSignIn={() => setLoginOpen(true)}
               onExploreSessions={() => goToTab("sessions")}
+              onOpenPersonality={() => goToTab("personality")}
               onScrollToAbout={scrollToAbout}
               onOpenSession={openSession}
             />
@@ -1253,6 +1255,17 @@ const App = () => {
             />
           ),
           skills: skillsCheckEnabled ? <SkillsCheckPage t={t} /> : null,
+          personality: authSettled ? (
+            <PersonalityPage
+              key={authUserId || studentEmail}
+              student={authUserId || studentEmail}
+              signedIn={signedIn || !supabaseConfigured}
+              skillsCheck={skillsCheckEnabled}
+              onSignIn={() => setLoginOpen(true)}
+              language={studentLanguage}
+              t={t}
+            />
+          ) : null,
           sensory: sensoryTrackerEnabled ? (
             <SensoryTrackerPage
               key={supabaseConfigured ? authUserId : studentEmail}
@@ -1287,7 +1300,8 @@ const App = () => {
             setAuthUserId(userId || null);
             setAuthRole(profile?.role || null);
             setSignedIn(true);
-            setActiveTab(pendingPremiumLogin ? "premium" : "study");
+            // Someone signing in halfway through the personality test carries on with it.
+            setActiveTab(pendingPremiumLogin ? "premium" : activeTab === "personality" ? activeTab : "study");
             setPendingPremiumLogin(false);
           }}
           onCreateAccount={() => {

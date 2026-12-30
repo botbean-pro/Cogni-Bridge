@@ -9,3 +9,6 @@ folder/
 .env*
 # NCERT PDFs for scripts/ingest-ncert.mjs: large, and NCERT's copyright, so they stay out of the repo.
 ncert/
+# The graphology book and the rules taken from it (see scripts/check-graphology.mjs): the author's copyright, so
+# they stay out of this public repo.
+graphology/

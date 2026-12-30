@@ -31,7 +31,7 @@ React Router (`BrowserRouter` in `src/main.jsx`) owns the URL, but auth is still
 
 Features are gated by derived booleans rather than route guards. The Sensory Tracker appears for signed-in students in demo mode using in-memory-only preview data; in Supabase mode it requires a real authenticated student profile. `src/App.jsx` gates both the student nav tab and page content. Follow this pattern when adding features that depend on auth state.
 
-Signed-out visitors only get tabs whose pages work without an account (Home, Sessions, Quiet space, Premium Flow, set in `StudentSidebar.jsx`); a tab that would only show a "sign in" wall belongs in the signed-in list. Student-only URLs (`/my-learning`, `/settings`, `/messages`, plus the existing `/journal` and `/careers`) redirect guests home in the gate effect in `App.jsx`.
+Signed-out visitors only get tabs whose pages work without an account (Home, Sessions, Personality test, Quiet space, Premium Flow, set in `StudentSidebar.jsx`; their phone bar has no room for the personality test, so it's a button on the home page); a tab that would only show a "sign in" wall belongs in the signed-in list. Student-only URLs (`/my-learning`, `/settings`, `/messages`, plus the existing `/journal` and `/careers`) redirect guests home in the gate effect in `App.jsx`.
 
 ### Phone layout
 
@@ -82,9 +82,33 @@ In each language the child sorts real words from made-up ones, reads aloud for a
 - Writing goes by spelling, and an adult has to have noticed it too. Neatness is shown as a hint and never changes a result.
 - Attention and social communication come only from adults: at least two "Often" answers at home and two at school, in a single check. Don't score them from the games.
 
-**Dictation photos.** `readDictationPhoto` (`src/handwritingAnalysis.js`) crops the photo and posts it to `api/spelling.js`, where two vision models from different companies copy the words letter by letter (`OPENROUTER_SPELLING_MODELS`, no default, so it is off until set). Such models tend to "fix" a child's spelling, so they are never told which words were dictated: don't add the word list to the request or the prompt. `markDictation` only settles a word when both readings match and both models were sure; the adult decides the rest and can change any of them. With Supabase on, the caller must be signed in. There is no daily limit per person yet, so add one before setting the variable on the live site. The photo isn't saved.
+**Dictation photos.** `readDictationPhoto` (`src/handwritingAnalysis.js`) crops the photo and posts it to `api/spelling.js`, where two vision models from different companies copy the words letter by letter (`OPENROUTER_SPELLING_MODELS`, no default, so it is off until set). Such models tend to "fix" a child's spelling, so they are never told which words were dictated: don't add the word list to the request or the prompt. `markDictation` only settles a word when both readings match and both models were sure; the adult decides the rest and can change any of them. With Supabase on, the caller must be signed in and gets 40 photos a day (see Photo limit below). The photo isn't saved.
 
 Screens are in `student/pages/SkillsCheckPage.jsx` and `student/pages/skills/`. Results stay in localStorage (`cognibridge_skills_check`), one child at a time. "Let the app listen" sends the recording to ElevenLabs through `/api/stt`, and the adult can correct the marked words. Labels are muted during tasks (`muteLabels`) so hover read-aloud can't read the test words out. All text is `sk_*` in `i18nSkills.js`.
+
+### Personality test
+
+`/personality` is one test in two parts: 20 questions, then a photo of a page of handwriting. The results show both side by side under five traits. It is on in the live app: anyone can answer the questions, and the handwriting part needs a sign-in. Its pointer to the skills check only shows where that page is on (`skillsCheckEnabled` in `App.jsx`).
+
+**Questionnaire.** The 20-item Mini-IPIP (Big Five, public domain), scored in `src/personalityTest.js`. Its neuroticism scale is turned round and shown as "Calm". The English items are the published wording, so don't reword them; the other nine languages are our own unvalidated translations. The low, middle and high bands are thirds of the scale, not norms.
+
+**Handwriting.** It works from a graphology book, kept in the private `graphology/` folder. `rules.json` holds what the book says: a look, its meaning (English and Hindi), the page, the sentence it came from and the trait it goes under, which is our own sorting. `book.txt` holds the book's words, read from pictures of its pages because the PDF has no text. After changing the rules, run `node scripts/check-graphology.mjs`: it checks that every sentence is in the book and that no meaning is on a sensitive topic, and writes `rules-to-check.txt` for the author. Set `"reviewed": true` once they have checked it.
+
+1. `src/handwritingMeasure.js` measures the page in the browser (lean, line direction, margins, heights, gaps, and letter size if the sheet is A4 and its edges show), because vision models judge angles and gaps badly. Fewer than five lines is refused before any AI call.
+2. `api/graphology.js` sends a vision model the whole sheet, a close-up, the measurements and the looks, but never the meanings, then fills in the meaning and page itself. Keep it that way: it stops the model making up meanings or picking flattering ones.
+3. Pen pressure doesn't show in a photo, so the person answers that. They can also give the letter size.
+
+- **The repo is public and the book is copyrighted, so `graphology/` is git-ignored. Never commit anything from it.** The live site reads the rules from the secret `GRAPHOLOGY_RULES` setting on Vercel instead (Production only). `check-graphology.mjs` packs them into `graphology/rules-packed.txt`, without the book's own sentences. After changing a rule, run `npx vercel env add GRAPHOLOGY_RULES production --sensitive --force < graphology/rules-packed.txt` and redeploy. With neither the folder nor the setting, the page says this part isn't available.
+- Each person gets 5 handwriting photos a day (see Photo limit below).
+- The limits ("1 to 2 degrees is gentle") are in `describeMeasured`; where the book gives no number they come from measuring its own samples. `check-graphology.mjs` repeats them for the author, so change both together.
+- Rules with `skip` never leave the server. `uneven` looks only lead to a kind note, because someone who finds writing hard writes like that for other reasons; `harsh` ones are dropped. That is also why there is no "more" or "less" total per trait: it would lean towards the kind readings.
+- Studies haven't found that handwriting shows personality. Keep the `pe_evidence` line, never let the handwriting change a score, and don't feed it into careers, mentor views or the skills check.
+- The book says nothing about dyslexia, and this reading didn't notice a real dysgraphia sample, so the page points to the skills check instead. Don't add a dyslexia result here.
+- Results stay on the device: per student in localStorage (`cognibridge_personality:<user id>`), and for a visitor in sessionStorage until the tab closes. Signing in halfway moves a visitor's answers to their account. The photo isn't saved. All text is `pe_*` in `i18nPersonality.js`; the book's own words are shown in Hindi for Hindi and in English for the other languages.
+
+### Photo limit
+
+`api/graphology.js` and `api/spelling.js` call `refusePhoto` (`api/_photoLimit.js`) before every AI call. It checks the sign-in and counts the photo with `claim_ai_photo()` (`20261230000100_ai_photo_limit.sql`), which refuses once that person's daily limit is reached. It has its own count because a photo uses about as many tokens as the chat allows in a whole day. If the count can't be checked, the photo is refused rather than read for free. Use it for any new photo endpoint and add its name to the `kind` check in the table.
 
 ### Mindful Corner games
 
@@ -117,6 +141,7 @@ Every string in these games goes through `t()`. Activity titles, notes and categ
 ## Security & Configuration
 
 - Copy `.env.example` to `.env.local` for local secrets. Set `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` for Cogni-Flow AI. Never expose these through `VITE_`-prefixed variables or commit `.env.local` — only the server-side function may read them.
+- `npx vercel dev` never reads `.env.local` for the `api/` functions: they get the project's **Development** settings on Vercel. Vite still reads the `VITE_` values from `.env.local`, and so do scripts run with `node --env-file=.env.local`. Add a server setting with `npx vercel env add NAME development`, or for one run put `NAME=value` in front of `npx vercel dev`.
 - Persistent Sensory Tracker entries and mentor sharing need `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env.local`. Demo mode uses only in-memory preview data. Never put a Supabase service-role key in the browser or a `VITE_` variable.
 - Treat browser localStorage and the demo auth path as prototype-only — not secure storage for real student records, and not server-verified.
 

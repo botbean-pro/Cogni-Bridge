@@ -98,7 +98,7 @@ function LearningPathPreview({ t, onExploreSessions }) {
   );
 }
 
-function HomeHero({ onSignIn, onExploreSessions, onScrollToAbout, t }) {
+function HomeHero({ onSignIn, onExploreSessions, onOpenPersonality, onScrollToAbout, t }) {
   const artRef = useRef(null);
   const tiltArt = (event) => {
     const root = document.documentElement.dataset;
@@ -147,6 +147,9 @@ function HomeHero({ onSignIn, onExploreSessions, onScrollToAbout, t }) {
           <button className="hero-secondary" onClick={onExploreSessions}>
             {t("exploreSessions")}
           </button>
+          <button className="hero-secondary" onClick={onOpenPersonality}>
+            {t("pe_title")}
+          </button>
         </div>
         <p className="hero-footnote"><span aria-hidden="true" />{t("friendlyLearningPlace")}</p>
       </div>
@@ -189,6 +192,7 @@ export function HomePage({
   sessions,
   onSignIn,
   onExploreSessions,
+  onOpenPersonality,
   onScrollToAbout,
   onOpenSession,
 }) {
@@ -215,7 +219,7 @@ export function HomePage({
   return (
     <section className="content home-content">
       <div className="home-story">
-        <HomeHero onSignIn={onSignIn} onExploreSessions={onExploreSessions} onScrollToAbout={onScrollToAbout} t={t} />
+        <HomeHero onSignIn={onSignIn} onExploreSessions={onExploreSessions} onOpenPersonality={onOpenPersonality} onScrollToAbout={onScrollToAbout} t={t} />
         <LearningPathPreview t={t} onExploreSessions={onExploreSessions} />
         <AboutPage t={t} onExploreSessions={onExploreSessions} />
       </div>

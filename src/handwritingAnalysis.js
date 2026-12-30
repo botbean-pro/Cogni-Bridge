@@ -1,5 +1,7 @@
 import { fetchWithAuth } from "./components/student/flow/flowApi";
+import { measureWriting, wipeRuledLines } from "./handwritingMeasure";
 import { hasEnoughWriting, measureMarks, signsFromMetrics } from "./handwritingSigns";
+import { sizeLook } from "./personalityTest";
 
 const loadImage = (dataUrl) => new Promise((resolve, reject) => {
   const image = new Image();
@@ -18,7 +20,7 @@ const canvasFor = (width, height) => {
 // Finds the handwriting in a photo. Each pixel is compared with the paper around it (a heavily blurred copy),
 // so shadows, tinted paper and a table at the edge aren't mistaken for ink. Marks taller than
 // `maxMarkHeight` of the image are dropped as not writing (a close crop of the writing allows taller ones).
-const findWriting = (image, { maxSize = 900, maxMarkHeight = 0.3 } = {}) => {
+const findWriting = (image, { maxSize = 900, maxMarkHeight = 0.3, ignoreRuledLines = false } = {}) => {
   const scale = Math.min(1, maxSize / Math.max(image.width, image.height));
   const canvas = canvasFor(image.width * scale, image.height * scale);
   const { width, height } = canvas;
@@ -72,6 +74,8 @@ const findWriting = (image, { maxSize = 900, maxMarkHeight = 0.3 } = {}) => {
     // Ink is clearly darker than the paper next to it.
     if (!besideDarkArea[block] && surround > 180 && lightness < surround * 0.72) ink[index] = 1;
   }
+
+  const ruled = ignoreRuledLines ? wipeRuledLines(ink, width, height) : [];
 
   // Keep letter-sized marks only: the edge of the sheet against a dark table also looks darker than its
   // surroundings, but it forms one long line far bigger than any word.
@@ -130,6 +134,7 @@ const findWriting = (image, { maxSize = 900, maxMarkHeight = 0.3 } = {}) => {
     box: { left: left / scale, top: top / scale, right: (right + 1) / scale, bottom: (bottom + 1) / scale },
     density: inside / ((right - left + 1) * (bottom - top + 1)),
     marks,
+    dots: { ink, ruled, pixels, width, height, scale },
   };
 };
 
@@ -258,4 +263,56 @@ export const readDictationPhoto = async (url, { language, count }) => {
     console.error("Skills check: the photo couldn't be read", error);
   }
   return { photo, readings, neat, signedOut };
+};
+
+// The book works from a full page of writing. The page asks for about 20 lines; with fewer than this it's guesswork.
+const MIN_LINES = 5;
+
+const measurePage = (box, { ink, ruled, pixels, width, height, scale }) => {
+  const light = new Uint16Array(width * height);
+  for (let index = 0; index < light.length; index += 1) light[index] = pixels[index * 4] + pixels[index * 4 + 1] + pixels[index * 4 + 2];
+  const scaled = Object.fromEntries(Object.entries(box).map(([side, value]) => [side, Math.min(value * scale, (side === "left" || side === "right" ? width : height) - 1)]));
+  return measureWriting({ ink, ruled, light, width, height }, scaled);
+};
+
+// For the personality test: the whole sheet, because graphology also looks at the margins and where lines sit on it,
+// and a close-up of a few lines, because single letters are too small to judge on a photo of a full A4 page.
+// `answers` are the size and pressure looks the person picked, "" where they didn't. `outcome` is "read", "short" (too
+// few lines to go by, so no AI is asked), "signedOut" or "failed"; a photo with no writing in it throws.
+export const readGraphologyPhoto = async (url, answers) => {
+  const image = await loadImage(url);
+  const { box, dots } = findWriting(image, { maxSize: 1400, ignoreRuledLines: true });
+  const { size, lines, ...measured } = measurePage(box, dots);
+  if (!(lines >= MIN_LINES)) return { outcome: "short" };
+  const sheet = cropForUpload(image, { left: 0, top: 0, right: image.width, bottom: image.height }, 0);
+  const height = Math.min(box.bottom - box.top, 0.4 * Math.max(box.right - box.left, box.bottom - box.top));
+  const top = (box.top + box.bottom - height) / 2;
+  const closeUp = cropForUpload(image, { left: box.left, top, right: Math.min(box.right, box.left + height * 1.4), bottom: top + height });
+  let response, data;
+  try {
+    response = await fetchWithAuth("/api/graphology", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ images: [sheet, closeUp], measured, ...answers, size: answers.size || sizeLook(size) }),
+    });
+    data = await response.json();
+  } catch (error) {
+    console.error("Personality test: the photo couldn't be read", error);
+    return { outcome: "failed" };
+  }
+  if (data.noWriting) throw new Error("No clear writing found");
+  if (response.status === 401) return { outcome: "signedOut" };
+  if (response.status === 429) return { outcome: "limit" };
+  if (!response.ok || !Array.isArray(data.findings)) return { outcome: "failed" };
+  return { outcome: "read", writing: data };
+};
+
+// Whether the graphology book has been added on the server. False too when there is no server (`npm run dev`).
+export const graphologyReady = async () => {
+  try {
+    const response = await fetch("/api/graphology");
+    return response.ok && (await response.json()).ready === true;
+  } catch {
+    return false;
+  }
 };

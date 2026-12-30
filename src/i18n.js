@@ -16,6 +16,7 @@ import sessionText from "./i18nSession";
 import uiText from "./i18nUi";
 import mindfulText from "./i18nMindful";
 import skillsText from "./i18nSkills";
+import personalityText from "./i18nPersonality";
 
 import { sensoryTranslation } from "./sensoryLocales.js";
 
@@ -714,7 +715,7 @@ const catalog = {
 
 catalog.premiumFlow = ["Premium Flow", "Premium Flow", "Premium Flow", "Premium Flow", "Premium Flow", "Premium Flow", "Premium Flow", "Premium Flow", "Premium Flow", "Premium Flow"];
 
-Object.assign(catalog, sensoryOptions, sensoryText, premiumCareer, careerStreams, careerPathsScience, careerPathsSociety, careerPathsMaking, mentorText, miscText, quietText, privateText, breakText, handwritingSignsText, greetingText, skillsText);
+Object.assign(catalog, sensoryOptions, sensoryText, premiumCareer, careerStreams, careerPathsScience, careerPathsSociety, careerPathsMaking, mentorText, miscText, quietText, privateText, breakText, handwritingSignsText, greetingText, skillsText, personalityText);
 // Text that used to stay English in every language. Existing translations win; an entry that
 // was English in all ten slots (brand names, older keys) is replaced.
 [sessionText, uiText, mindfulText].forEach((table) => Object.entries(table).forEach(([key, values]) => {

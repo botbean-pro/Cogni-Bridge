@@ -17,6 +17,7 @@ export const studentTabPaths = {
   settings: "/settings",
   messages: "/messages",
   skills: "/skills-check",
+  personality: "/personality",
 };
 
 export const accountPaths = {

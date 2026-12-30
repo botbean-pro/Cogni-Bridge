@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { refusePhoto } from "./_photoLimit.js";
 
 // Reads a photo of a child's dictation for the skills check (/skills-check).
 //
@@ -7,16 +7,14 @@ import { createClient } from "@supabase/supabase-js";
 // separately. This only returns what each one saw: src/skillsCheck.js compares that with the dictated words, and
 // an adult confirms every word.
 //
-// Off unless OPENROUTER_SPELLING_MODELS is set (one or two OpenRouter model ids, separated by a comma). It has no
-// daily limit per person yet, so add one before setting it on the live site.
-
-const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
+// Off unless OPENROUTER_SPELLING_MODELS is set (one or two OpenRouter model ids, separated by a comma).
 
 // The browser crops the photo to the writing (at most 1280px), well under Vercel's 4.5 MB body limit.
 const MAX_IMAGE_CHARS = 2_500_000;
 const MAX_WORDS = 12;
 const TIMEOUT_MS = 45_000;
+// Photos per person a day: enough for one teacher to check about 20 children in both languages.
+const DAILY_LIMIT = 40;
 const languages = ["English", "Hindi"];
 
 const instructions = (language, count) =>
@@ -100,16 +98,6 @@ export async function readDictation({ image, language, count, model, apiKey }) {
   };
 }
 
-async function isSignedIn(request) {
-  const token = request.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
-  if (!token) return false;
-  const client = createClient(supabaseUrl, supabaseAnonKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const { data, error } = await client.auth.getUser(token);
-  return !error && Boolean(data.user);
-}
-
 export default async function handler(request, response) {
   if (request.method !== "POST") {
     return response.status(405).json({ error: "Only POST requests are supported." });
@@ -124,10 +112,8 @@ export default async function handler(request, response) {
     return response.status(400).json({ error: "A photo, a language and the number of words are required." });
   }
 
-  // Without Supabase (demo mode) there are no accounts to check, matching /api/chat.
-  if (supabaseUrl && supabaseAnonKey && !(await isSignedIn(request))) {
-    return response.status(401).json({ error: "Sign in to have the photo read." });
-  }
+  const refusal = await refusePhoto(request, "spelling", DAILY_LIMIT);
+  if (refusal) return response.status(refusal.status).json({ error: refusal.error });
 
   // One model failing still leaves the other's reading; the adult is then asked about more words.
   const results = await Promise.allSettled(models.map((model) => readDictation({ image, language, count, model, apiKey })));
