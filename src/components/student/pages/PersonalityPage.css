@@ -5,8 +5,10 @@
 .pe-page .pe-answers button[aria-pressed="true"] { outline:3px solid var(--teal); outline-offset:-3px; }
 .pe-page .pe-steps { display:grid; gap:12px; margin:0; padding-left:24px; }
 .pe-steps li::marker { color:var(--muted); font-weight:700; }
-.pe-steps label { display:grid; gap:6px; padding-top:12px; font-weight:700; }
-.pe-steps select { width:min(100%, 420px); min-height:44px; }
+.pe-steps .pe-ask { padding-top:12px; }
+.pe-ask { display:grid; gap:6px; font-weight:700; }
+.pe-ask select { width:min(100%, 420px); min-height:44px; }
+.pe-heading { outline:none; }
 
 /* While the photo is read: a line of writing that writes itself, with the tip of the pen on it where the browser can. */
 .pe-loading { justify-items:center; text-align:center; }

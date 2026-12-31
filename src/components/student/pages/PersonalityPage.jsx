@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Camera, Check, CircleHelp, HeartHandshake, Leaf, Lightbulb, ListChecks, MessagesSquare, Send, X } from "lucide-react";
 import { Link } from "react-router-dom";
-import { graphologyMissing, readGraphologyPhoto } from "../../../handwritingAnalysis";
+import { graphologyMissing, measureGraphologyPhoto, readGraphologyPhoto } from "../../../handwritingAnalysis";
 import { deletePersonalityReport, sendPersonalityReport } from "../../../personalityReports";
-import { answerChoices, askedLooks, clearPersonality, MAX_SCORE, MIN_SCORE, questions, readPersonality, sameAnswerThroughout, savePersonality, scoreAnswers, studentsSeeHandwriting } from "../../../personalityTest";
+import { a4SheetEnabled, answerChoices, askedLooks, clearPersonality, MAX_SCORE, MIN_SCORE, questions, readPersonality, sameAnswerThroughout, savePersonality, scoreAnswers, studentsSeeHandwriting } from "../../../personalityTest";
 import { studentTabPaths } from "../../../routes";
 import { loadAssignedMentors } from "../../../studentSensory";
 import { HandwritingReadings, HandwritingSource } from "../../shared/HandwritingReadings";
@@ -42,10 +42,10 @@ function Questions({ onDone, onCancel, t }) {
   );
 }
 
-// Two things about the sheet that the person knows better than a photo does.
-function Ask({ name, none, value, onChange, t }) {
+// Something about the sheet that the person knows better than the photo does. `none` is the choice for no answer.
+function Ask({ name, none = "pe_notSure", value, onChange, t }) {
   return (
-    <label>
+    <label className="pe-ask">
       <span>{t(`pe_${name}`)}</span>
       <select value={value} onChange={(event) => onChange(event.target.value)}>
         <option value="">{t(none)}</option>
@@ -76,46 +76,79 @@ function WritingLoader({ t }) {
   );
 }
 
-const photoErrors = { short: "pe_short", signedOut: "pe_photoSignIn", limit: "pe_limit", failed: "pe_photoFailed" };
+const photoErrors = { none: "pe_photoNone", signedOut: "pe_photoSignIn", limit: "pe_limit", failed: "pe_photoFailed" };
 
 function Writing({ signedIn, shares, onSignIn, onDone, t }) {
   // Shown as available until the server says otherwise: waiting for its answer left this box empty.
   const [missing, setMissing] = useState(false);
-  const [size, setSize] = useState("");
   const [pressure, setPressure] = useState("");
+  const [size, setSize] = useState("");
+  // A photo without an A4 sheet to measure the letters against. It waits for the person to say how tall they are.
+  const [unsized, setUnsized] = useState(null);
   const [reading, setReading] = useState(false);
   const [error, setError] = useState("");
   const fileRef = useRef(null);
+  const headingRef = useRef(null);
   const canStart = signedIn && !missing;
   useEffect(() => {
     let open = true;
     graphologyMissing().then((result) => { if (open) setMissing(result); });
     return () => { open = false; };
   }, []);
-  // The card makes room for the animation and may come back with a message, both at the top.
+  // The card makes room for the animation and may come back with a message or a question, all at the top.
   useEffect(() => { window.scrollTo({ top: 0 }); }, [reading]);
+  useEffect(() => { if (unsized && !reading) headingRef.current?.focus({ preventScroll: true }); }, [unsized, reading]);
 
-  const readPhoto = async (event) => {
+  const send = async (photo, knownSize) => {
+    setReading(true);
+    const { outcome, writing } = await readGraphologyPhoto(photo, { size: knownSize, pressure });
+    if (outcome === "read") { onDone(writing); return; }
+    // Back to the steps, where the message comes with a way to skip.
+    setUnsized(null);
+    setError(photoErrors[outcome]);
+    setReading(false);
+  };
+  const choosePhoto = async (event) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
     setError("");
+    setUnsized(null);
     setReading(true);
     const url = URL.createObjectURL(file);
+    let photo;
     try {
-      const { outcome, writing } = await readGraphologyPhoto(url, { size, pressure });
-      if (outcome === "read") { onDone(writing); return; }
-      setError(photoErrors[outcome]);
+      photo = await measureGraphologyPhoto(url);
+      if (!photo) setError("pe_short");
     } catch (photoError) {
       console.error("Personality test: no writing found in the photo", photoError);
       setError("pe_photoNone");
     } finally {
       URL.revokeObjectURL(url);
     }
+    // With the A4 sheet switched off, the size was asked ahead of the photo.
+    if (photo && !a4SheetEnabled) { await send(photo, size || photo.size); return; }
+    if (photo?.size) { await send(photo, photo.size); return; }
+    if (photo) setUnsized(photo);
     setReading(false);
   };
 
   if (reading) return <WritingLoader t={t} />;
+  const photoInput = canStart && <input ref={fileRef} type="file" accept="image/*" onChange={choosePhoto} hidden />;
+  if (unsized) {
+    return (
+      <div className="sk-card">
+        <h2 ref={headingRef} tabIndex={-1} className="pe-heading">{t("pe_sizeTitle")}</h2>
+        <p>{t("pe_noSheet")}</p>
+        <Ask name="size" value={size} onChange={setSize} t={t} />
+        <div className="sk-actions">
+          <button type="button" className="primary-btn" onClick={() => send(unsized, size)}>{t("continue")}</button>
+          {photoInput}
+          <button type="button" className="secondary-btn" onClick={() => fileRef.current?.click()}><Camera size={18} aria-hidden="true" /> {t("pe_otherPhoto")}</button>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="sk-card">
       <h2>{t("pe_writing")}</h2>
@@ -127,18 +160,21 @@ function Writing({ signedIn, shares, onSignIn, onDone, t }) {
             <li>{t("pe_write1")}</li>
             <li>{t("pe_write2")}</li>
             <li>
-              {t("pe_write3")}
-              <Ask name="size" none="pe_sizePhoto" value={size} onChange={setSize} t={t} />
-              <Ask name="pressure" none="pe_notSure" value={pressure} onChange={setPressure} t={t} />
+              {t(a4SheetEnabled ? "pe_write3A4" : "pe_write3")}
+              {!a4SheetEnabled && <Ask name="size" none="pe_sizePhoto" value={size} onChange={setSize} t={t} />}
+              <Ask name="pressure" value={pressure} onChange={setPressure} t={t} />
             </li>
-            <li>{t("pe_write4")}</li>
+            <li>
+              {t(a4SheetEnabled ? "pe_write4A4" : "pe_write4")}
+              {a4SheetEnabled && <p className="sk-small">{t("pe_sheetNote")}</p>}
+            </li>
           </ol>
           <p className="sk-small">{t("pe_photoNote")}</p>
         </>
       )}
       {shares && <p>{t("pe_shareNote")}</p>}
       <div className="sk-actions">
-        {canStart && <input ref={fileRef} type="file" accept="image/*" onChange={readPhoto} hidden />}
+        {photoInput}
         {canStart && <button type="button" className="primary-btn" onClick={() => fileRef.current?.click()}><Camera size={18} aria-hidden="true" /> {t("sk_photo")}</button>}
         {!signedIn && !missing && <button type="button" className="primary-btn" onClick={onSignIn}>{t("signIn")}</button>}
         <button type="button" className={missing ? "primary-btn" : "secondary-btn"} onClick={() => onDone(null)}>{t(missing ? "continue" : "pe_skip")}</button>

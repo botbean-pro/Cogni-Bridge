@@ -78,20 +78,21 @@ const wordGapFrom = (gaps, pieces, small, least) => {
 };
 
 // Wipes the printed lines of ruled paper (and underlines) from `ink`, in place. Letters that touch a printed line would
-// otherwise be thrown out with it. A printed line is long, thin and nearly level, which no stroke of a letter is.
+// otherwise be thrown out with it, or come out too tall. A printed line is long, thin and nearly level, which no stroke
+// of a letter is. Only bits of a pale one count as ink, so they are looked for in `faint`, which has paler ink too.
 // Returns the lines it found, each as a list of places in `ink` from left to right.
-export function wipeRuledLines(ink, width, height) {
+export function wipeRuledLines(ink, faint, width, height) {
   const wipe = [], ruled = [];
   const seen = new Uint8Array(ink.length);
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
       const from = y * width + x;
-      if (!ink[from] || seen[from] || (x && ink[from - 1])) continue;
+      if (!faint[from] || seen[from] || (x && faint[from - 1])) continue;
       // Follow the ink to the right. It may step one dot up or down now and then, and skip small breaks.
       const path = [];
       let row = y, gap = 0, stepped = x;
       for (let across = x; across < width && gap <= 4; across += 1) {
-        const step = ink[row * width + across] ? 0 : [-1, 1].find((move) => across - stepped >= 3 && row + move >= 0 && row + move < height && ink[(row + move) * width + across]);
+        const step = faint[row * width + across] ? 0 : [-1, 1].find((move) => across - stepped >= 3 && row + move >= 0 && row + move < height && faint[(row + move) * width + across]);
         if (step === undefined) { gap += 1; continue; }
         if (step) { row += step; stepped = across; }
         gap = 0;
@@ -103,8 +104,8 @@ export function wipeRuledLines(ink, width, height) {
       // Where the ink is thicker than the line itself, a letter is crossing it: leave that.
       const thickness = path.map((index) => {
         let top = index, bottom = index;
-        while (top >= width && ink[top - width]) top -= width;
-        while (bottom + width < ink.length && ink[bottom + width]) bottom += width;
+        while (top >= width && faint[top - width]) top -= width;
+        while (bottom + width < ink.length && faint[bottom + width]) bottom += width;
         return { top, bottom, size: (bottom - top) / width + 1 };
       });
       const usual = median(thickness.map((run) => run.size));
@@ -115,10 +116,12 @@ export function wipeRuledLines(ink, width, height) {
   return ruled;
 }
 
-// Finds the edges of the sheet against a darker table. `box` is where the writing is. `turn` is how far the sheet is
-// turned in the photo, in degrees (positive when its right side is higher), and `margins` are shares of the sheet's
-// width. Either is null when the edges it needs don't show.
-export function measureSheet({ light, width, height }, box) {
+// How the paper lies and how much of it is left empty. `box` is where the writing is. `turn` is how far the paper is
+// turned in the photo, in degrees (positive when its right side is higher). `margins` are shares of its width and `edges`
+// are where it ends, both in the order left, right, top, bottom. With `wholeSheet` the picture is a straightened sheet, so
+// its own edges are the paper's. Otherwise they are looked for against a darker table: an edge that doesn't show is null,
+// and so is an answer that needs it.
+export function measureSheet({ ink, light, width, height }, box, wholeSheet = false) {
   const across = (share) => box.left + (box.right - box.left) * share;
   const down = (share) => box.top + (box.bottom - box.top) * share;
   const paper = quantile(Array.from({ length: 900 }, (_, index) => (
@@ -145,18 +148,51 @@ export function measureSheet({ light, width, height }, box) {
     if (median(edge.map((dot) => Math.abs(dot.out - dot.along * slope - start))) > height * 0.006) return null;
     return { slope, at: start + slope * (upright ? down : across)(0.5) };
   };
-  const [left, right, top, bottom] = [[true, -1], [true, 1], [false, -1], [false, 1]].map(([upright, step]) => findEdge(upright, step));
+  const edges = wholeSheet
+    ? [0, width, 0, height].map((at) => ({ slope: 0, at }))
+    : [[true, -1], [true, 1], [false, -1], [false, 1]].map(([upright, step]) => findEdge(upright, step));
+  const [left, right, top, bottom] = edges;
   const level = [top, bottom].filter(Boolean);
   const turn = level.length ? -Math.atan(level.reduce((sum, edge) => sum + edge.slope, 0) / level.length) * 180 / Math.PI : null;
+  if (!edges.every(Boolean)) return { turn, margins: null, edges };
+  // Every dot of ink has its own distance to each edge. Right at the rim it is the edge itself or its shadow, not
+  // writing, and the nearest 0.5% may be specks.
+  const sheet = right.at - left.at;
+  const near = edges.map(() => new Uint32Array(1001));
+  let dots = 0;
+  for (let index = 0; index < ink.length; index += 1) {
+    if (!ink[index]) continue;
+    const x = index % width, y = (index - x) / width;
+    const [aside, below] = [x - across(0.5), y - down(0.5)];
+    const gaps = [x - left.at - left.slope * below, right.at + right.slope * below - x, y - top.at - top.slope * aside, bottom.at + bottom.slope * aside - y];
+    if (Math.min(...gaps) < sheet * 0.025) continue;
+    dots += 1;
+    gaps.forEach((gap, side) => { near[side][Math.min(1000, Math.round(gap / sheet * 100))] += 1; });
+  }
+  const margins = near.map((counts) => {
+    let gap = 0;
+    for (let seen = counts[0]; seen <= dots * 0.005 && gap < 1000; seen += counts[gap]) gap += 1;
+    return gap / 100;
+  });
+  return { turn, margins, edges };
+}
+
+// The same while the A4 sheet is switched off (a4SheetEnabled in personalityTest.js), as it was worked out before: the
+// margins go by the box round the writing, and any paper is taken as A4 when its sides show, which gives `perMm`.
+export function measureSheetAsA4(page, place) {
+  const box = { ...place, right: Math.min(place.right, page.width - 1), bottom: Math.min(place.bottom, page.height - 1) };
+  const { turn, edges } = measureSheet(page, box);
+  const [left, right, top, bottom] = edges;
+  const sheet = left && right ? right.at - left.at : null;
   let margins = null;
-  if (left && right && top && bottom) {
+  if (edges.every(Boolean)) {
     // On a turned sheet the corners of the writing stick out, so its straight box is a little too big on every side.
     const lost = Math.abs(slopeOf(turn));
     const [sideways, upwards] = [lost * (box.bottom - box.top) / 2, lost * (box.right - box.left) / 2];
     margins = [box.left + sideways - left.at, right.at - box.right + sideways, box.top + upwards - top.at, bottom.at - box.bottom + upwards]
-      .map((gap) => Math.round(gap / (right.at - left.at) * 100) / 100);
+      .map((gap) => Math.round(gap / sheet * 100) / 100);
   }
-  return { turn, margins, sheetWidth: left && right ? right.at - left.at : null };
+  return { turn, margins, perMm: sheet && sheet / 210 };
 }
 
 // `ink` marks the dots of ink on a page of `width` by `height`, and `ruled` is what wipeRuledLines found. Returns null
@@ -305,10 +341,10 @@ export function measureInk({ ink, ruled = [], width, height }) {
   };
 }
 
-// Everything measured on the photo. Slopes are taken from the sheet's own edges when they show (`fromSheet`), `margins`
-// are left, right, top and bottom, and `size` is the height of a small letter in mm, taking the sheet as A4.
-export function measureWriting(page, box) {
-  const { turn, margins, sheetWidth } = measureSheet(page, box);
+// Everything measured on a page, given what measureSheet says about the paper. Slopes are taken from the paper's own edges
+// when they show (`fromSheet`). `perMm` is how many dots go in a millimetre, which gives `size`, the height of a small
+// letter in mm; without it that is null.
+export function measureWriting(page, { turn, margins, perMm = null }) {
   const measured = measureInk(page);
   if (!measured) return { margins };
   const { small, slopes, ...rest } = measured;
@@ -317,6 +353,6 @@ export function measureWriting(page, box) {
     slopes: slopes.map((slope) => Math.round((slope - (turn || 0)) * 10) / 10),
     fromSheet: turn !== null,
     margins,
-    size: sheetWidth && Math.round(small / sheetWidth * 2100) / 10,
+    size: perMm && Math.round(small / perMm * 10) / 10,
   };
 }

@@ -1,7 +1,8 @@
 import { fetchWithAuth } from "./components/student/flow/flowApi";
-import { measureWriting, wipeRuledLines } from "./handwritingMeasure";
+import { findA4Sheet, placeOn, spotAt, viewOf } from "./a4Sheet";
+import { measureSheet, measureSheetAsA4, measureWriting, wipeRuledLines } from "./handwritingMeasure";
 import { hasEnoughWriting, measureMarks, signsFromMetrics } from "./handwritingSigns";
-import { sizeLook } from "./personalityTest";
+import { a4SheetEnabled, sizeLook } from "./personalityTest";
 
 const loadImage = (dataUrl) => new Promise((resolve, reject) => {
   const image = new Image();
@@ -64,6 +65,8 @@ const findWriting = (image, { maxSize = 900, maxMarkHeight = 0.3, ignoreRuledLin
   const paper = paperContext.getImageData(0, 0, width, height).data;
 
   const ink = new Uint8Array(width * height);
+  // Ink that is nearly too pale to count. With a4SheetEnabled on, printed lines are looked for in it.
+  const faint = new Uint8Array(width * height);
   for (let index = 0; index < width * height; index += 1) {
     const offset = index * 4;
     const lightness = pixels[offset] + pixels[offset + 1] + pixels[offset + 2];
@@ -71,11 +74,13 @@ const findWriting = (image, { maxSize = 900, maxMarkHeight = 0.3, ignoreRuledLin
     const x = index % width, y = (index - x) / width;
     const block = Math.min(small.height - 1, Math.floor(y * small.height / height)) * small.width
       + Math.min(small.width - 1, Math.floor(x * small.width / width));
+    if (besideDarkArea[block] || surround <= 180) continue;
     // Ink is clearly darker than the paper next to it.
-    if (!besideDarkArea[block] && surround > 180 && lightness < surround * 0.72) ink[index] = 1;
+    if (lightness < surround * 0.72) ink[index] = 1;
+    if (lightness < surround * 0.85) faint[index] = 1;
   }
 
-  const ruled = ignoreRuledLines ? wipeRuledLines(ink, width, height) : [];
+  const ruled = ignoreRuledLines ? wipeRuledLines(ink, a4SheetEnabled ? faint : ink, width, height) : [];
 
   // Keep letter-sized marks only: the edge of the sheet against a dark table also looks darker than its
   // surroundings, but it forms one long line far bigger than any word.
@@ -269,33 +274,170 @@ export const readDictationPhoto = async (url, { language, count }) => {
 const MIN_LINES = 5;
 // Room for two pictures on a slow phone connection and the server's own 45 seconds for the AI.
 const UPLOAD_TIMEOUT_MS = 120_000;
+// The long side of the pictures the writing is measured on.
+const PAGE_DOTS = 1400;
 
-const measurePage = (box, { ink, ruled, pixels, width, height, scale }) => {
-  const light = new Uint16Array(width * height);
-  for (let index = 0; index < light.length; index += 1) light[index] = pixels[index * 4] + pixels[index * 4 + 1] + pixels[index * 4 + 2];
-  const scaled = Object.fromEntries(Object.entries(box).map(([side, value]) => [side, Math.min(value * scale, (side === "left" || side === "right" ? width : height) - 1)]));
-  return measureWriting({ ink, ruled, light, width, height }, scaled);
+// Where nearly all the marks are, in the dots they were found in. They count once each, however big, so a pen or a dark
+// gap beside the page doesn't matter.
+const placeOf = (marks) => {
+  if (!marks.length) throw new Error("No clear writing found");
+  const nearly = (side, share) => marks.map((mark) => mark[side]).sort((a, b) => a - b)[Math.floor((marks.length - 1) * share)];
+  return { left: nearly("minX", 0.02), top: nearly("minY", 0.02), right: nearly("maxX", 0.98), bottom: nearly("maxY", 0.98) };
 };
 
-// For the personality test: the whole sheet, because graphology also looks at the margins and where lines sit on it,
-// and a close-up of a few lines, because single letters are too small to judge on a photo of a full A4 page.
-// `answers` are the size and pressure looks the person picked, "" where they didn't. `outcome` is "read", "short" (too
-// few lines to go by, so no AI is asked), "signedOut" or "failed"; a photo with no writing in it throws.
-export const readGraphologyPhoto = async (url, answers) => {
+// Finds the writing on a page: its separate `marks`, the `box` round nearly all of the ink, and the page as measureWriting
+// takes it, `scale` times the size of the picture.
+const readPage = (image) => {
+  const { box, marks, dots: { ink, ruled, pixels, width, height, scale } } = findWriting(image, { maxSize: PAGE_DOTS, ignoreRuledLines: true });
+  const light = new Uint16Array(width * height);
+  for (let index = 0; index < light.length; index += 1) light[index] = pixels[index * 4] + pixels[index * 4 + 1] + pixels[index * 4 + 2];
+  const inDots = Object.fromEntries(Object.entries(box).map(([side, value]) => [side, value * scale]));
+  return { marks, box: inDots, page: { ink, ruled, light, width, height }, scale };
+};
+
+const cornersOf = ({ left, top, right, bottom }) => [[left, top], [right, top], [right, bottom], [left, bottom]];
+
+// The part of a picture that holds all of these spots.
+const around = (spots) => {
+  const [across, down] = [0, 1].map((side) => spots.map((spot) => spot[side]));
+  return { left: Math.min(...across), top: Math.min(...down), right: Math.max(...across), bottom: Math.max(...down) };
+};
+
+// Redraws the part of a photo between four corners as a flat picture, the way it looks from straight above.
+const straighten = (image, corners, width, height) => {
+  const { left, top, right, bottom } = around(corners.map(([x, y]) => [Math.min(image.width, Math.max(0, x)), Math.min(image.height, Math.max(0, y))]));
+  // Enough of the photo's own dots to draw from, without holding all of a 50-megapixel photo.
+  const scale = Math.min(1, PAGE_DOTS * 1.5 / Math.max(right - left, bottom - top));
+  const source = canvasFor((right - left) * scale, (bottom - top) * scale);
+  const context = source.getContext("2d", { willReadFrequently: true });
+  context.imageSmoothingQuality = "high";
+  context.drawImage(image, left, top, right - left, bottom - top, 0, 0, source.width, source.height);
+  const from = context.getImageData(0, 0, source.width, source.height).data;
+  const flat = canvasFor(width, height);
+  const picture = new ImageData(flat.width, flat.height);
+  const drawn = picture.data.fill(255);
+  const { a, b, c, d, e, f, g, h } = viewOf(corners.map(([x, y]) => [(x - left) * scale, (y - top) * scale]), flat.width, flat.height);
+  // placeOn, written out: this runs over a million times, and phones are slow.
+  const [across, down] = [source.width, source.height];
+  for (let row = 0.5, to = 0; row < flat.height; row += 1) {
+    for (let column = 0.5; column < flat.width; column += 1, to += 4) {
+      const depth = g * column + h * row + 1;
+      const x = Math.min(across - 1.001, Math.max(0, (a * column + b * row + c) / depth - 0.5));
+      const y = Math.min(down - 1.001, Math.max(0, (d * column + e * row + f) / depth - 0.5));
+      // The four dots around that spot, each counting for as near as it is.
+      const firstX = Math.floor(x), firstY = Math.floor(y);
+      const shareX = x - firstX, shareY = y - firstY;
+      const near = (firstY * across + firstX) * 4, below = near + across * 4;
+      for (let colour = 0; colour < 3; colour += 1) {
+        drawn[to + colour] = (from[near + colour] * (1 - shareX) + from[near + 4 + colour] * shareX) * (1 - shareY)
+          + (from[below + colour] * (1 - shareX) + from[below + 4 + colour] * shareX) * shareY;
+      }
+    }
+  }
+  flat.getContext("2d", { willReadFrequently: true }).putImageData(picture, 0, 0);
+  return flat;
+};
+
+// The writing measured with the help of the A4 sheet in the photo, or null without one, or if that doesn't work out.
+// Also gives where the paper it is on lies (`paper`) and the writing itself (`place`), both in the dots of `page`.
+const measureWithSheet = (image, { marks, page, scale }) => {
+  const sheet = findA4Sheet(page);
+  if (!sheet) return null;
+  const { across, down } = sheet;
+  const measureFlat = (place, width, height, wholeSheet) => {
+    const perMm = PAGE_DOTS / Math.max(width, height);
+    try {
+      const flat = straighten(image, place.map((spot) => spot.map((value) => value / scale)), width * perMm, height * perMm);
+      const writing = readPage(flat);
+      const box = placeOf(writing.marks);
+      const measured = measureWriting(writing.page, { ...measureSheet(writing.page, box, wholeSheet), perMm });
+      // Nobody fills a page with letters under 1 mm or over 12 mm: then it wasn't A4 paper.
+      if (!(measured.lines >= MIN_LINES && measured.size >= 1 && measured.size <= 12)) return null;
+      const view = viewOf(place, flat.width, flat.height);
+      return { ...measured, place: around(cornersOf(box).map((spot) => placeOn(view, ...spot))) };
+    } catch {
+      return null; // No writing there.
+    }
+  };
+
+  // One look at every square millimetre of the sheet. Five lines of writing cover at least 0.5% of it.
+  const view = viewOf(sheet.corners, across, down);
+  let inked = 0;
+  for (let y = 0.5; y < down; y += 1) {
+    for (let x = 0.5; x < across; x += 1) {
+      const [left, top] = placeOn(view, x, y);
+      if (page.ink[Math.floor(top) * page.width + Math.floor(left)]) inked += 1;
+    }
+  }
+  const onSheet = inked > across * down * 0.002 ? measureFlat(sheet.corners, across, down, true) : null;
+  if (onSheet) {
+    // An open notebook has the shape of A4 too, but lies sideways under its writing. Then nothing here has a known size.
+    if (across > down) return null;
+    const { left, top, right, bottom } = around(sheet.corners);
+    const room = (bottom - top) * 0.03;
+    return { ...onSheet, paper: { left: left - room, top: top - room, right: right + room, bottom: bottom + room } };
+  }
+
+  // The sheet is blank, so the writing is beside it. Within a centimetre of the sheet there is only its shadow.
+  const others = marks.filter(({ minX, maxX, minY, maxY }) => {
+    const [x, y] = spotAt(view, (minX + maxX) / 2, (minY + maxY) / 2);
+    return x < -10 || y < -10 || x > across + 10 || y > down + 10;
+  });
+  if (!others.length) return null;
+  const place = placeOf(others);
+  const { left, top, right, bottom } = place;
+  // Straighten the part of the table round it, as level as it is in the photo, with room for the edges of its own paper.
+  const [roomX, roomY] = [(right - left) * 0.25, (bottom - top) * 0.25];
+  const part = { left: Math.max(0, left - roomX), top: Math.max(0, top - roomY), right: Math.min(page.width, right + roomX), bottom: Math.min(page.height, bottom + roomY) };
+  const [from, to] = [part.left, part.right].map((x) => spotAt(view, x, (part.top + part.bottom) / 2));
+  const angle = Math.atan2(to[1] - from[1], to[0] - from[0]);
+  const turned = ([x, y], by) => [x * Math.cos(by) - y * Math.sin(by), x * Math.sin(by) + y * Math.cos(by)];
+  const area = around(cornersOf(part).map((spot) => turned(spotAt(view, ...spot), -angle)));
+  const beside = measureFlat(cornersOf(area).map((spot) => placeOn(view, ...turned(spot, angle))), area.right - area.left, area.bottom - area.top, false);
+  if (!beside) return null;
+  // The AI judges the margins too, so it shouldn't see an empty sheet next to the page.
+  const blank = around(sheet.corners);
+  const paper = { left: 0, top: 0, right: page.width, bottom: page.height };
+  if (blank.left >= right) paper.right = blank.left;
+  else if (blank.right <= left) paper.left = blank.right;
+  else if (blank.top >= bottom) paper.bottom = blank.top;
+  else if (blank.bottom <= top) paper.top = blank.bottom;
+  return { ...beside, paper, place };
+};
+
+// For the personality test: what the server needs to read a page of handwriting, all worked out on the device. Two
+// pictures: the whole sheet, because graphology also looks at the margins and where lines sit on it, and a close-up of a
+// few lines, because single letters are too small to judge on a photo of a full A4 page. `size` is the look for how tall
+// the small letters are, measured against the A4 sheet in the photo, or "" when none was found (with a4SheetEnabled off,
+// see measureSheetAsA4). Null when there are too few lines to go by; a photo with no writing in it throws.
+export const measureGraphologyPhoto = async (url) => {
   const image = await loadImage(url);
-  const { box, dots } = findWriting(image, { maxSize: 1400, ignoreRuledLines: true });
-  const { size, lines, ...measured } = measurePage(box, dots);
-  if (!(lines >= MIN_LINES)) return { outcome: "short" };
-  const sheet = cropForUpload(image, { left: 0, top: 0, right: image.width, bottom: image.height }, 0);
-  const height = Math.min(box.bottom - box.top, 0.4 * Math.max(box.right - box.left, box.bottom - box.top));
-  const top = (box.top + box.bottom - height) / 2;
-  const closeUp = cropForUpload(image, { left: box.left, top, right: Math.min(box.right, box.left + height * 1.4), bottom: top + height });
+  const writing = readPage(image);
+  const { page, scale } = writing;
+  const everywhere = { left: 0, top: 0, right: image.width * scale, bottom: image.height * scale };
+  const found = a4SheetEnabled ? placeOf(writing.marks) : writing.box;
+  const { size, lines, paper = everywhere, place = found, ...measured } = a4SheetEnabled
+    ? measureWithSheet(image, writing) || measureWriting(page, measureSheet(page, found))
+    : measureWriting(page, measureSheetAsA4(page, found));
+  if (!(lines >= MIN_LINES)) return null;
+  const cut = (part, margin) => cropForUpload(image, Object.fromEntries(Object.entries(part).map(([side, value]) => [side, value / scale])), margin);
+  const whole = cut(paper, 0);
+  const { left, top, right, bottom } = place;
+  const height = Math.min(bottom - top, 0.4 * Math.max(right - left, bottom - top));
+  const middle = (top + bottom) / 2;
+  const closeUp = cut({ left, top: middle - height / 2, right: Math.min(right, left + height * 1.4), bottom: middle + height / 2 });
+  return { images: [whole, closeUp], measured, size: sizeLook(size) };
+};
+
+// Has that read by the server. `answers` are the looks for the size and the pressure, "" for one nobody knows. `outcome`
+// is "read", "none" (the AI saw no writing), "signedOut", "limit" or "failed".
+export const readGraphologyPhoto = async ({ images, measured }, answers) => {
   let response, data;
   try {
     response = await fetchWithAuth("/api/graphology", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ images: [sheet, closeUp], measured, ...answers, size: answers.size || sizeLook(size) }),
+      body: JSON.stringify({ images, measured, ...answers }),
       // The page has no buttons while it waits, so a connection that stalls has to end. Old browsers lack this and wait.
       signal: AbortSignal.timeout?.(UPLOAD_TIMEOUT_MS),
     });
@@ -304,7 +446,7 @@ export const readGraphologyPhoto = async (url, answers) => {
     console.error("Personality test: the photo couldn't be read", error);
     return { outcome: "failed" };
   }
-  if (data.noWriting) throw new Error("No clear writing found");
+  if (data.noWriting) return { outcome: "none" };
   if (response.status === 401) return { outcome: "signedOut" };
   if (response.status === 429) return { outcome: "limit" };
   if (!response.ok || !Array.isArray(data.findings)) return { outcome: "failed" };

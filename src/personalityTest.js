@@ -8,6 +8,11 @@
 // the site out. Off, only their mentors see it and the student gets the short report. Switch it when the owner asks.
 export const studentsSeeHandwriting = true;
 
+// Whether the letters are measured against a sheet of A4 in the photo (src/a4Sheet.js), so that their size is only asked
+// when there is none. Off, everything works as it did before: the size is asked ahead of the photo. Switch it when the
+// owner asks.
+export const a4SheetEnabled = false;
+
 export const traits = ["outgoing", "kindness", "organised", "calm", "imagination"];
 
 // The scale as published, in order. "calm" is its neuroticism scale turned round (a high score is a calm person),
