@@ -4,11 +4,12 @@ import { getSessionSubjectLabel } from "../../../constants";
 import { loadStudentHistory, loadStudentProfile } from "../../../mentorContent";
 import { StudentHistory, sessionStatus } from "../StudentHistory";
 import { HandwritingFindings } from "../HandwritingFindings";
+import { PersonalityReport } from "../PersonalityReport";
 import { useRefreshOnReturn } from "../useRefreshOnReturn";
 
 // One student under this mentor, opened from Settings: sign-up details, the subjects they
-// chose to learn, attendance at a glance and their full session history.
-export function MentorStudentPage({ studentId, onBack, t }) {
+// chose to learn, attendance at a glance, their personality test and their full session history.
+export function MentorStudentPage({ studentId, onBack, onReportOpened, language, t }) {
   const [profile, setProfile] = useState(null);
   const [sessions, setSessions] = useState([]);
   const [status, setStatus] = useState("loading");
@@ -94,6 +95,8 @@ export function MentorStudentPage({ studentId, onBack, t }) {
       <div><dt>{t("statusUpcoming")}</dt><dd>{counts.upcoming}</dd></div>
       <div><dt>{t("avgAttention")}</dt><dd>{averageAttention ? `${averageAttention}/5` : "-"}</dd></div>
     </dl>
+
+    <PersonalityReport studentId={studentId} name={profile.name} returns={returns} onOpened={onReportOpened} language={language} t={t} />
 
     <section className="mentor-student-card">
       <h2><CalendarDays size={18} /> {t("md_stuHistory")}</h2>

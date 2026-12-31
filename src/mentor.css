@@ -369,6 +369,27 @@
 .mentor-student-stats dt { color:var(--muted); font-size: calc((.85rem) * var(--text-scale, 1)); }
 .mentor-student-stats dd { margin:4px 0 0; color:var(--text); font-size: calc((1.6rem) * var(--text-scale, 1)); font-weight:800; }
 .mentor-history-note { margin:8px 0 0; color:var(--muted); }
+/* A student's personality test: each trait with the answers, and beside them the handwriting when there is some. */
+.mentor-personality { display:grid; gap:16px; margin-bottom:16px; scroll-margin-top:16px; }
+.mentor-personality :is(h2, h3, h4, p) { margin:0; }
+.mentor-personality p { line-height:1.55; }
+.mentor-personality h3 { font-size: calc((1rem) * var(--text-scale, 1)); }
+.mentor-personality h4 { color:var(--muted); font-size: calc((.82rem) * var(--text-scale, 1)); }
+.mentor-traits { display:grid; min-width:0; margin:0; padding:0; list-style:none; }
+.mentor-traits > li { display:grid; gap:12px; padding:18px 0; border-top:1px solid var(--line); }
+.mentor-trait-sides { display:flex; flex-wrap:wrap; gap:16px 32px; }
+.mentor-trait-sides > div { display:grid; min-width:0; flex:2 1 240px; align-content:start; gap:8px; }
+.mentor-trait-sides > div + div { flex-grow:3; }
+.mentor-trait-track { height:10px; overflow:hidden; border-radius:999px; background:var(--surface-2); }
+.mentor-trait-track i { display:block; height:100%; border-radius:inherit; background:var(--teal-fill); }
+/* Finished personality tests on the mentor's home page. */
+.mentor-notice { margin-top:16px; }
+.mentor-notice p { margin:0; }
+.mentor-notice ul { display:grid; gap:10px; margin:14px 0 0; padding:0; list-style:none; }
+.mentor-notice li { display:flex; align-items:center; gap:12px; }
+.mentor-notice li p { display:grid; min-width:0; flex:1; overflow-wrap:anywhere; }
+.mentor-notice small { color:var(--muted); }
+.mentor-notice li button { width:auto; min-height:44px; flex:none; }
 .mentor-history { display:grid; gap:8px; margin:8px 0 0; padding:0; list-style:none; }
 .mentor-history li { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px 16px; padding:10px 14px; border:1px solid var(--line); border-radius:12px; }
 .mentor-history-main,.mentor-history-side { display:flex; flex-direction:column; gap:3px; }

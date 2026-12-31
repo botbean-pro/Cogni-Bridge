@@ -1,0 +1,8 @@
+/* The graphology book's readings, on the student's results and on the mentor's report. */
+.pe-readings { display:grid; min-width:0; gap:14px; margin:0; padding:0; list-style:none; overflow-wrap:anywhere; }
+.pe-readings li { display:flex; min-width:0; gap:8px; }
+.pe-readings svg { flex:none; margin-top:3px; color:var(--muted); }
+.pe-readings li > div { min-width:0; }
+.pe-readings p, .pe-source { margin:0; line-height:1.55; }
+.pe-readings small, .pe-source small { color:var(--muted); font-size:calc(13px * var(--text-scale, 1)); }
+.pe-page-number { white-space:nowrap; }

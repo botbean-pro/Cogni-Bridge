@@ -268,8 +268,10 @@ export async function loadStudentHistory(studentId) {
   }));
 }
 
+// A student can have up to 7 mentors; the error for one more has `fullStudent` set.
 export async function setMyStudent(studentId, assigned) {
-  throwIfError(await supabase.rpc("set_my_student", { p_student_id: studentId, p_assigned: assigned }));
+  const { error } = await supabase.rpc("set_my_student", { p_student_id: studentId, p_assigned: assigned });
+  if (error) throw Object.assign(error, { fullStudent: /already has 7 mentors/.test(error.message) });
 }
 
 // AI ideas for a shared sensory check-in. Only the ratings, the kind of help asked for and the

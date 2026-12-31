@@ -37,6 +37,7 @@ import { loadScreenTime, readLocalScreenTime } from "../../../screenTime";
 import { SessionStudents } from "../SessionStudents";
 import { MentorStudentPage } from "./MentorStudentPage";
 import { HandwritingFindings } from "../HandwritingFindings";
+import { PersonalityNotices, usePersonalityNotices } from "../PersonalityNotices";
 import { useRefreshOnReturn } from "../useRefreshOnReturn";
 import { MentorParentChat } from "../MentorParentChat";
 import { usePageTitle } from "../../../pageTitle";
@@ -65,7 +66,8 @@ import {
   respondToMentorRequest,
 } from "../../../studentSensory";
 
-function MentorNavigation({ tab, setTab, mentorId, mentorName, unreadSupportCount, unreadParentCount, accessibilityOpen, onToggleAccessibility, onBack, t }) {
+// `unread` holds the number on each tab's badge.
+function MentorNavigation({ tab, setTab, mentorId, mentorName, unread, accessibilityOpen, onToggleAccessibility, onBack, t }) {
   const items = [
     ["overview", Home, t("onlyUpcomingSessions")],
     ["performance", TrendingUp, t("md_perfNav")],
@@ -100,7 +102,7 @@ function MentorNavigation({ tab, setTab, mentorId, mentorName, unreadSupportCoun
           title={label}
           onClick={() => setTab(key)}
         >
-          <Icon size={19} /><span className="mentor-nav-label">{label}</span>{key === "sensory" && unreadSupportCount > 0 && <span className="mentor-notification-count">{unreadSupportCount}</span>}{key === "messages" && unreadParentCount > 0 && <span className="mentor-notification-count">{unreadParentCount}</span>}
+          <Icon size={19} /><span className="mentor-nav-label">{label}</span>{unread[key] > 0 && <span className="mentor-notification-count">{unread[key]}</span>}
         </button>
       ))}
       <button type="button" className={`mentor-more${moreActive || moreOpen ? " active" : ""}`} onClick={() => setMoreOpen((open) => !open)} aria-haspopup="dialog" aria-expanded={moreOpen} title={t("more")}>
@@ -310,7 +312,7 @@ function SensorySupportPage({ support, language, t }) {
   );
 }
 
-function OverviewPage({ sessions, notes, mentorId, mentorName, setTab, onEditSession, t }) {
+function OverviewPage({ sessions, notes, mentorId, mentorName, personality, onStudentAdded, setTab, onEditSession, t }) {
   const [openStudentsId, setOpenStudentsId] = useState(null);
   const now = new Date();
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -332,6 +334,8 @@ function OverviewPage({ sessions, notes, mentorId, mentorName, setTab, onEditSes
           <Plus size={18} /> {t("scheduleSession")}
         </button>
       </div>
+
+      <PersonalityNotices personality={personality} onAdded={onStudentAdded} t={t} />
 
       <div className="mentor-stats">
         <article><CalendarDays size={21} /><strong>{upcomingSessions.length}</strong><span>{t("onlyUpcomingSessions")}</span></article>
@@ -582,7 +586,7 @@ function MentorSettingsPage({ mentorId, onChanged, t }) {
       onChanged();
     } catch (saveError) {
       console.error("Student selection failed:", saveError);
-      setError(t("md_setSaveFail"));
+      setError(t(saveError.fullStudent ? "md_setFull" : "md_setSaveFail"));
     } finally {
       setSavingId(null);
     }
@@ -1024,16 +1028,18 @@ export function MentorDashboard({
   // /mentor/students/:id isn't a tab of its own; it opens from (and highlights) Settings.
   const studentPageId = mentorId ? parseMentorStudentPath(pathname) : null;
   const activeTab = studentPageId ? "settings" : tab;
+  const personality = usePersonalityNotices(mentorId, activeTab === "overview");
+  const studentsChanged = () => { support.reload(); personality.reload(); };
   return (
     <main className="mentor-page">
       <div className="mentor-layout">
-        <MentorNavigation tab={activeTab} setTab={setTab} mentorId={mentorId} mentorName={mentorName} unreadSupportCount={support.unreadCount} unreadParentCount={parentMessages.unreadCount} accessibilityOpen={accessibilityOpen} onToggleAccessibility={onToggleAccessibility} onBack={onBack} t={t} />
+        <MentorNavigation tab={activeTab} setTab={setTab} mentorId={mentorId} mentorName={mentorName} unread={{ overview: personality.unreadCount, sensory: support.unreadCount, messages: parentMessages.unreadCount }} accessibilityOpen={accessibilityOpen} onToggleAccessibility={onToggleAccessibility} onBack={onBack} t={t} />
         <section className={`mentor-content route-transition${activeTab === "messages" ? " is-chat" : ""}`} key={studentPageId ? `student-${studentPageId}` : tab}>
           {actionError && <p className="error-popup">{actionError}</p>}
-          {activeTab === "overview" && <OverviewPage sessions={sessions} notes={notes} mentorId={mentorId} mentorName={mentorName} setTab={setTab} onEditSession={onEditSession} t={t} />}
+          {activeTab === "overview" && <OverviewPage sessions={sessions} notes={notes} mentorId={mentorId} mentorName={mentorName} personality={personality} onStudentAdded={studentsChanged} setTab={setTab} onEditSession={onEditSession} t={t} />}
           {activeTab === "performance" && <StudentPerformancePage mentorId={mentorId} assignedStudents={support.students} t={t} />}
-          {studentPageId && <MentorStudentPage studentId={studentPageId} onBack={() => navigate("/mentor/settings")} t={t} />}
-          {!studentPageId && activeTab === "settings" && <MentorSettingsPage mentorId={mentorId} onChanged={support.reload} t={t} />}
+          {studentPageId && <MentorStudentPage studentId={studentPageId} onBack={() => navigate("/mentor/settings")} onReportOpened={personality.markOpened} language={language} t={t} />}
+          {!studentPageId && activeTab === "settings" && <MentorSettingsPage mentorId={mentorId} onChanged={studentsChanged} t={t} />}
           {activeTab === "leaderboard" && <MentorLeaderboardPage mentorId={mentorId} mentorName={mentorName} t={t} />}
           {activeTab === "schedule" && <><SchedulePage form={form} setForm={setForm} onSubmit={onPublishSession} editing={Boolean(editingSessionId)} onCancelEdit={onCancelEdit} mentorId={mentorId} students={support.students} privateVersion={privateVersion} canSchedulePrivate={Boolean(mentorId)} t={t} />{mentorId && <PrivateSessionsList mentorId={mentorId} version={privateVersion} students={support.students} t={t} />}</>}
           {activeTab === "notes" && <NotesPage notes={notes} form={noteForm} setForm={setNoteForm} onSubmit={onUploadNote} onDownload={onDownloadNote} onView={onViewNote} onDelete={onDeleteNote} t={t} />}

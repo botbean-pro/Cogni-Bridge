@@ -1262,6 +1262,7 @@ const App = () => {
               key={authUserId || studentEmail}
               student={authUserId || studentEmail}
               signedIn={signedIn || !supabaseConfigured}
+              shares={Boolean(supabaseConfigured && authUserId && authRole === "student")}
               skillsCheck={skillsCheckEnabled}
               onSignIn={() => setLoginOpen(true)}
               language={studentLanguage}
